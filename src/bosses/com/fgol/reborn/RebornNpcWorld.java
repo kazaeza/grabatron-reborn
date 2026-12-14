@@ -85,7 +85,8 @@ public final class RebornNpcWorld {
     private static final int DALE_ABDUCTED = 5;
     private static final int DALE_DEAD = 6;
 
-    private static final int RUNSTATE_VERSION = 1;
+    private static final int RUNSTATE_VERSION = 2; // v1 prefix + remaining rescue cooldown
+    private static final RadioRelay relay = new RadioRelay();
     private static final int OVERDRIVE_DUR_FP = 983040;    // 15.0s PIRATE RADIO OVERDRIVE
     private static final int ABDUCT_DUR_FP = 42598;        // 0.65s phosphor-lime tractor beam
     private static final int SONAR_SCAN_RADIUS = 7864320;  // 120.0m Nevada Crystal Sonar
@@ -123,16 +124,16 @@ public final class RebornNpcWorld {
     // -------------------------------------------------------------------------
     // Strict Universal BitmapFont ASCII World Callout Strings (Zero Comms Spam!)
     // -------------------------------------------------------------------------
-    private static final String STR_DISH_RIPPED = "DISH RIPPED!";
+    private static final String STR_DISH_RIPPED = "LIFT DISH 8M";
     private static final String STR_DISH_OVERLOAD = "DISH OVERLOAD! +400 CR";
     private static final String STR_DISH_OVERLOAD_REPEAT = "DISH OVERLOAD! +50 CR";
     private static final String STR_SHACK_WRECKED = "SHACK WRECKED! +400 CR";
     private static final String STR_SHACK_REPEAT = "SHACK WRECKED! +50 CR";
     private static final String STR_PIRATE_EMP = "PIRATE EMP!";
     private static final String STR_TINFOIL_POPPED = "TINFOIL POPPED!";
-    private static final String STR_ABDUCTED_DALE = "DALE ABDUCTED! +500 CR";
-    private static final String STR_ABDUCTED_DALE_REPEAT = "DALE ABDUCTED! +50 CR";
-    private static final String STR_DALE_SILENCED = "DALE SILENCED! +150 CR";
+    private static final String STR_ABDUCTED_DALE = "DALE ABOARD! +500 CR";
+    private static final String STR_ABDUCTED_DALE_REPEAT = "DALE ABOARD! +50 CR";
+    private static final String STR_DALE_SILENCED = "51.9 FM - DEAD AIR";
     private static final String STR_MISSILE_JAMMED = "MISSILE JAMMED!";
     private static final String STR_JAMMER_UNLOCKED = "PIRATE JAMMER UNLOCKED: -18% AA / +10% CR";
 
@@ -211,7 +212,6 @@ public final class RebornNpcWorld {
     private static int fpSonarPulsePhase = 0;
     private static int fpScrambleSparkTimer = 0;
     private static int fpSonarScanTimer = 0;
-    private static int fpPermJammerTimer = 0;
     private static int vfxClockMs = 0;
 
     // 16-slot Crystal Sonar scratch pool
@@ -285,7 +285,7 @@ public final class RebornNpcWorld {
         fpSonarPulsePhase = 0;
         fpScrambleSparkTimer = 0;
         fpSonarScanTimer = 0;
-        fpPermJammerTimer = 0;
+        relay.reset(0);
         vfxClockMs = 0;
         sonarCount = 0;
 
@@ -306,6 +306,44 @@ public final class RebornNpcWorld {
 
     public static boolean isShackIntactThisRun() {
         return shackState == SHACK_INTACT;
+    }
+
+    public static boolean isDaleAlive() {
+        return daleState != DALE_DEAD;
+    }
+
+    public static boolean isDaleAboard() {
+        return daleState == DALE_ABDUCTED;
+    }
+
+    public static boolean isDishRelayedThisRun() {
+        return shackState == SHACK_INTACT && dishState == DISH_MOUNTED && CampaignManager.isRadioDishRelayed();
+    }
+
+    /** Reuse one line of the pause dossier. No new permanent HUD elements. */
+    public static String getDaleDossierLine() {
+        if (!isDaleAlive()) return "51.9 FM - DEAD AIR. DALE RETURNS NEXT RUN.";
+        if (isDishRelayedThisRun()) {
+            if (!isDaleAboard()) return "51.9 FM LIVE - REEL DALE IN FOR COVER";
+            return relay.remaining() > 0 ? "51.9 FM - CARGO COVER RECHARGING"
+                    : "51.9 FM - HAUL CARGO TO BREAK A LOCK";
+        }
+        if (shackState == SHACK_RUIN) {
+            return isDaleAboard() ? "51.9 FM - JAMMER ONLY. MAST LOST."
+                    : "51.9 FM - MAST LOST. REEL IN DALE.";
+        }
+        if (dishState == DISH_GRABBED) {
+            return relay.sampled() ? "51.9 FM - LOWER DISH TO GREEN SOCKET"
+                    : "51.9 FM - LIFT DISH 8M ABOVE ROOF";
+        }
+        if (dishState == DISH_SHATTERED || dishState == DISH_THROWN) {
+            return CampaignManager.isPirateJammerUnlocked() ? "51.9 FM - JAMMER ONLY. RETRY NEXT RUN."
+                    : "51.9 FM - WRECK SHACK AND REEL IN DALE";
+        }
+        if ((CampaignManager.getSideQuestMask() & CampaignManager.SIDE_BIT_DALE_DISCOVERED) == 0) {
+            return "51.9 FM - EAST PASTURES, TILE 231";
+        }
+        return "51.9 FM - LIFT DISH 8M THEN LOWER IT";
     }
 
     public static boolean isOverdriveActive() {
@@ -333,8 +371,10 @@ public final class RebornNpcWorld {
         // Never persist a mid-grab/mid-throw shadow proxy state into savegame (P1-V3-01 safe!)
         // P1-V5-01: Never save mid-tractor DALE_ABDUCTING as DALE_ABDUCTED (would lose +650/+350 CR,
         // PIRATE JAMMER unlock & 15s Overdrive on Continue!). Restore unhatted DALE_GROUND cleanly.
-        int safeDishState = (dishState == DISH_MOUNTED || dishState == DISH_SHATTERED)
-                ? dishState : DISH_SHATTERED;
+        // An interrupted calibration returns to its socket, without credit. A thrown
+        // EMP is already spent and may not be duplicated by quitting during flight.
+        int safeDishState = (dishState == DISH_MOUNTED || dishState == DISH_GRABBED)
+                && shackState == SHACK_INTACT ? DISH_MOUNTED : DISH_SHATTERED;
         int safeDaleState = (daleState == DALE_ABDUCTED || daleState == DALE_DEAD)
                 ? daleState : DALE_GROUND;
         out.writeInt(safeDishState);
@@ -344,6 +384,7 @@ public final class RebornNpcWorld {
         out.writeBoolean(tinfoilWarnTriggered);
         out.writeBoolean(dishWarnTriggered);
         out.writeInt(fpOverdriveTimer);
+        out.writeInt(relay.remaining());
     }
 
     public static void loadRunState(DataInputStream in) throws IOException {
@@ -352,7 +393,7 @@ public final class RebornNpcWorld {
             return;
         }
         int ver = in.readInt();
-        if (ver != RUNSTATE_VERSION) {
+        if (ver != 1 && ver != RUNSTATE_VERSION) {
             return;
         }
         int stShack = in.readInt();
@@ -370,6 +411,7 @@ public final class RebornNpcWorld {
         dishWarnTriggered = in.readBoolean();
         int od = in.readInt();
         fpOverdriveTimer = (od > 0 && od <= OVERDRIVE_DUR_FP) ? od : 0;
+        relay.reset(ver >= 2 ? in.readInt() : 0);
     }
 
     /**
@@ -459,13 +501,19 @@ public final class RebornNpcWorld {
         // 1. Flying detached Tin-Foil Cone particle physics
         updateHatParticle(dt);
 
-        // 2. Permanent PIRATE JAMMER (-18% hostile missile tracking agility)
-        if (CampaignManager.isPirateJammerUnlocked()) {
-            fpPermJammerTimer -= dt;
-            if (fpPermJammerTimer <= 0) {
-                fpPermJammerTimer = 13107; // every 0.20s
-                NpcBridge.applyPermanentPirateJammer();
-            }
+        // A living operator and an intact, calibrated mast can scramble an actual
+        // closing lock while the claw is busy. No passive procs while flying empty.
+        boolean linked = isDaleAboard() && isDishRelayedThisRun() && fpOverdriveTimer == 0;
+        if (relay.shouldScan(dt, linked, linked && NpcBridge.carriesRadioCargo(player))
+                && NpcBridge.hasIncomingLock(player)) {
+            relay.rescue();
+            fpOverdriveTimer = RadioRelay.RESCUE_DURATION;
+            fpSonarPulsePhase = 0;
+            fpSonarScanTimer = 0;
+            missileJammedPopShown = true;
+            NpcBridge.showWorldText("DALE: GOT THAT ONE!", 0xFF98FFBA,
+                    player.fpPos[0], player.fpPos[1] - (3 << 16));
+            PlatformBridge.triggerHaptic(16);
         }
 
         // 3. Active 15.0s PIRATE RADIO OVERDRIVE (AA Missile Scrambler + Nevada Crystal Sonar)
@@ -476,8 +524,9 @@ public final class RebornNpcWorld {
         int absDxShack = dxPlayerShack < 0 ? -dxPlayerShack : dxPlayerShack;
         boolean nearLandmark = absDxShack <= 3276800; // within 50.0m
 
-        // 4. Lightweight internal discovery marker (NO forced Comms spam!)
-        if (!discoverTriggered && absDxShack <= 1835008 && isDaleAvailableThisRun()) {
+        // Give the pilot a warning before reaching the roof. Never page a pilot in the cave.
+        if (!discoverTriggered && absDxShack <= (80 << 16) && player.fpPos[1] <= shackGroundY
+                && isDaleAvailableThisRun()) {
             discoverTriggered = true;
             CampaignManager.onRadioDaleDiscovered();
         }
@@ -559,7 +608,7 @@ public final class RebornNpcWorld {
             }
 
             // Claw snatch to RIP Dish off roof!
-            if (canClawGrab && absDxShack <= 2490368) {
+            if (!isDishRelayedThisRun() && canClawGrab && absDxShack <= 2490368) {
                 tempPos[0] = dishX;
                 tempPos[1] = dishY;
                 if (GameObj.isPointInsideRangeOfPoint(player.fpPosClawGrab, tempPos, baseGrabR + 157286)) { // +2.4m
@@ -567,8 +616,8 @@ public final class RebornNpcWorld {
                     if (proxy != null && NpcBridge.attachProxyToPlayerClaw(player, proxy, 59, true)) {
                         dishProxy = proxy;
                         dishState = DISH_GRABBED;
-                        fpDishTimer = 524288; // 8.0s hold cap
-                        RebornShipSystems.onClawMasteryAction(1);
+                        relay.startLift();
+                        if (!dishWarnTriggered) RebornShipSystems.onClawMasteryAction(1);
                         PlatformBridge.triggerHaptic(28);
                         BossBridge.spawnEffect(22, 3, tempPos, 78643);
                         BossBridge.spawnEffect(37, 2, tempPos, 78643);
@@ -585,13 +634,24 @@ public final class RebornNpcWorld {
             if (proxy == null || proxy.deleted) {
                 NpcBridge.releaseNpcProxy(NpcBridge.SLOT_DISH);
                 dishProxy = null;
-                dishState = DISH_SHATTERED;
+                dishState = shackState == SHACK_INTACT ? DISH_MOUNTED : DISH_SHATTERED;
+                dishX = SHACK_WORLD_X;
+                dishY = shackGroundY - DISH_MOUNT_OFFSET_Y;
                 return canClawGrab;
             }
             dishX = proxy.fpPos[0];
             dishY = proxy.fpPos[1];
             dishRot = proxy.fpRot;
-            if (player.grabbedObj != proxy) {
+            int action = relay.guide(dishX - SHACK_WORLD_X, dishY - (shackGroundY - DISH_MOUNT_OFFSET_Y),
+                    proxy.fpVel == null ? 0 : proxy.fpVel[0], proxy.fpVel == null ? 0 : proxy.fpVel[1],
+                    player.grabbedObj == proxy, shackState == SHACK_INTACT && player.crashState == 0);
+            if (action == RadioRelay.SAMPLED) {
+                PlatformBridge.triggerHaptic(12);
+                NpcBridge.showWorldText("LOWER TO GREEN SOCKET", 0xFF39FF88, dishX, dishY - (3 << 16));
+            } else if (action == RadioRelay.TUNE || action == RadioRelay.RESEAT) {
+                returnDishToRoof(action == RadioRelay.TUNE);
+                return false;
+            } else if (action == RadioRelay.THROW) {
                 dishState = DISH_THROWN;
                 fpDishTimer = 262144; // 4.0s flight fuse
             }
@@ -632,6 +692,25 @@ public final class RebornNpcWorld {
             }
         }
         return canClawGrab;
+    }
+
+    private static void returnDishToRoof(boolean tuned) {
+        NpcBridge.releaseNpcProxy(NpcBridge.SLOT_DISH);
+        dishProxy = null;
+        dishState = DISH_MOUNTED;
+        dishX = SHACK_WORLD_X;
+        dishY = shackGroundY - DISH_MOUNT_OFFSET_Y;
+        dishRot = 0;
+        if (!tuned) {
+            NpcBridge.showWorldText("TRY AGAIN - LIFT 8M", 0xFFFFB038, dishX, dishY - (3 << 16));
+            return;
+        }
+        boolean unlocked = CampaignManager.onRadioDishRelayed();
+        PlatformBridge.triggerHaptic(28);
+        SoundBank.sfxPlay(41, false, 85, 0);
+        NpcBridge.showWorldText(isDaleAvailableThisRun() ? "51.9 LIVE - REEL DALE IN"
+                : "51.9 FM LIVE", 0xFF39FF88, dishX, dishY - (3 << 16));
+        if (unlocked) NpcBridge.showFixedBanner(STR_JAMMER_UNLOCKED, 0xFF39FF88, true);
     }
 
     private static void detonateThrownDish(int wx, int wy, boolean hitShack) {
@@ -731,7 +810,8 @@ public final class RebornNpcWorld {
         if (daleState == DALE_GROUND) {
             daleRot = 0;
             daleMoving = false;
-            if (absDxDale <= 2752512) { // within 42.0m of Dale -> Fanboy sprint TOWARD saucer anywhere!
+            // Stay near the transmitter until picked up. No chasing traffic to the next town.
+            if (absDxDale <= 2752512 && absDxShack <= (32 << 16)) {
                 daleFacingRight = dxPlayerDale >= 0;
                 if (absDxDale > 262144) { // > 4.0m -> sprint!
                     int step = (int) (((long) DALE_RUN_SPEED * ldt) >> 16);
@@ -1197,10 +1277,26 @@ public final class RebornNpcWorld {
                 }
 
                 // Subtle pulsing grab brackets when player saucer approaches within 22m
-                if (playerDx <= 1441792) {
+                if (!isDishRelayedThisRun() && playerDx <= 1441792) {
                     int b = halfD + 2 + (((vfxClockMs / 180) & 1));
                     drawCornerBrackets(g, dx, dy, b, 4, 0xCC39FF88);
                 }
+            }
+        }
+
+        // The socket lives in the world. Show a lift target above the mast, then
+        // move the guide back onto the real mount as soon as the carrier is sampled.
+        if (dishState == DISH_GRABBED && shackState == SHACK_INTACT) {
+            tempPos[0] = SHACK_WORLD_X;
+            tempPos[1] = shackGroundY - DISH_MOUNT_OFFSET_Y - (relay.sampled() ? 0 : RadioRelay.LIFT);
+            if (safeWorldToScreenPos(tempScreen, tempPos)) {
+                int cx = tempScreen[0];
+                int cy = tempScreen[1];
+                int r = Math.max(9, worldMetersToScreenPx(3 << 16));
+                int col = relay.sampled() ? 0xFF39FF88 : 0xFFFFB038;
+                drawCornerBrackets(g, cx, cy, r, 5, col);
+                RebornUiPanel.drawArrowTri(g, cx, cy, 5,
+                        relay.sampled() ? RebornUiPanel.DIR_DOWN : RebornUiPanel.DIR_UP, col);
             }
         }
 
@@ -1263,7 +1359,7 @@ public final class RebornNpcWorld {
                 }
 
                 // Clear pulsing phosphor-lime ABDUCT chevron when Tin-Foil Shield is OFF!
-                if (!hatOn) {
+                if (!hatOn || isDishRelayedThisRun()) {
                     int bob = (FixedPoint.sinLut((vfxClockMs * 18000) & ANGLE_MASK) * 3) >> 16;
                     GfxBridge.syncBlendMode(g, RebornGfx.BLEND_ADDITIVE);
                     RebornUiPanel.drawArrowTri(g, dx, dy - halfDale - 9 + bob, 4, RebornUiPanel.DIR_DOWN, 0xEE39FF88);

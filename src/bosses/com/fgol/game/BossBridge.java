@@ -365,7 +365,8 @@ public final class BossBridge {
      * numHitsToDestroy >= 50). Safe even if currently clamped in ObjPlayer.grabbedObj!
      */
     public static void clearAllSatelliteProxies() {
-        NpcBridge.clearAllNpcProxies();
+        // This runs during phase changes, too. Dale owns his live proxies until
+        // his own reset. Only unclaimed hidden crates are orphans on Continue.
         for (int i = 0; i < MAX_SATELLITE_PROXIES; i++) {
             releaseSatelliteProxy(i);
         }
@@ -380,6 +381,7 @@ public final class BossBridge {
                         && obj.objClass == GameObj.eObjInteractive
                         && obj.subType == ObjInteractive.eTypeA51Crate
                         && obj.hidden
+                        && !NpcBridge.isNpcProxyObj(obj)
                         && obj.numHitsToDestroy >= 50) {
                     if (player != null && player.grabbedObj == obj) {
                         player.notifyGrabbedObjDeleted();

@@ -16,38 +16,35 @@ import com.fgol.lib.sys.FixedPoint;
 import com.fgol.platform.graphics.fgolGraphics;
 
 /**
- * Grabatron: REBORN v3 - Glossy Arcade Campaign HUD, Meridian Sector Barrier Curtains,
- * 2D Deep Vault Direction Indicator, Full-Intel Pause Story Dossier, Clearance-Aware
- * Map Sector Dossier, and GameOver Post-Run Progress Cards.
- *
- * Strictly zero per-frame allocations inside paint(), full 0xAARRGGBB colors, universal
- * BitmapFont ASCII strings, 0px overlap verified at 714x320 and 480x320, and
- * RebornGfx.resetGraphicsState(g) at every paint exit.
+ * Dead Air. One radar readout in flight. The pause log holds the full
+ * assignment, most recent radio traffic, evidence and optional work.
  */
 public final class CampaignHud {
 
-    private static final String[] CLUE_COUNT_LABELS = {
-        "CLUES 0/6",
-        "CLUES 1/6",
-        "CLUES 2/6",
-        "CLUES 3/6",
-        "CLUES 4/6",
-        "CLUES 5/6",
-        "CLUES 6/6"
-    };
+    private static final String LABEL_DOSSIER = "FLIGHT LOG";
+    private static final int PAPER = 0xFFFFF8E9;
+    private static final int AMBER = 0xFFFFD165;
+    private static final int MINT = 0xFF80EDB0;
+    private static final int QUIET = 0xFFB7C7CA;
+    private static final int FOCUS_STORY = 0;
+    private static final int FOCUS_OP = 1;
+    private static final int FOCUS_CAUTION = 2;
+    private static int nearbyOpTile = -1;
+    private static int suggestionMs;
+    private static int warningMs;
+    private static String lastWarning;
 
-    private static final String LABEL_DOSSIER = "STORY DOSSIER";
     private static final String LABEL_NEXT_TAG = "TARGET";
     private static final String LABEL_LOCKED_TAG = "LOCKED";
     private static final String LABEL_THROW_ULT = "THROW/ULT 3X";
     private static final String LABEL_OVERLOAD_1 = "OVERLOAD 1/3";
     private static final String LABEL_OVERLOAD_2 = "OVERLOAD 2/3";
-    private static final String LABEL_ONE_MORE_HIT = "1 MORE HIT!";
+    private static final String LABEL_ONE_MORE_HIT = "ONE MORE HIT";
     private static final String LABEL_B5_LOCKED = "LOCKED: T5 PWR 160";
     private static final String LABEL_B5_CH_LOCKED = "LOCKED: STAGE 5A";
-    private static final String LABEL_B5_SMASH = "PWR 160 THROW/ULT";
-    private static final String LABEL_B5_OV1 = "SEAL OVERLOAD 1/3!";
-    private static final String LABEL_B5_OV2 = "SEAL OVERLOAD 2/3!";
+    private static final String LABEL_B5_SMASH = "PWR 160 OR THROW 3X";
+    private static final String LABEL_B5_OV1 = "SEAL 1/3 - THROW";
+    private static final String LABEL_B5_OV2 = "SEAL 2/3 - THROW";
     private static final String[] LABEL_CH_GOALS = {
         "CH.1 GOAL",
         "CH.1 GOAL",
@@ -61,7 +58,7 @@ public final class CampaignHud {
         "BEACON 3"
     };
     private static final String LABEL_BEACON_SYNCED = "SYNCED";
-    private static final String LABEL_BEACON_HOVER = "HOVER SKY";
+    private static final String LABEL_BEACON_CLAW = "LOWER EMPTY CLAW";
     private static final String[] BEACON_SYNC_LABELS = {
         "SYNC 0%",
         "SYNC 10%",
@@ -102,6 +99,8 @@ public final class CampaignHud {
     private static int cachedBankVal = -1;
     private static int cachedFleetCrVal = -1;
     private static int cachedFleetClawVal = -1;
+    private static int cachedBonusVal = -1;
+    private static int cachedNextShipVal = -1;
     private static int cachedNextShipCostVal = -1;
     private static int cachedNextShipDiscVal = -1;
     private static boolean cachedPirateJammerVal = false;
@@ -110,15 +109,82 @@ public final class CampaignHud {
     private static String cachedStagePwrTag = "STAGE 1A - PWR 10";
     private static String cachedBankLine = "BANK: 0 CR";
     private static String cachedNextGoalLine = "NEXT: MUSTAX T2 (3200 CR)";
-    private static String cachedFleetMasteryLine = "UPGRADE SHIPS FOR FLEET MASTERY (+2% CR/CLAW)";
+    private static String cachedFleetMasteryLine = "UPGRADE HULLS FOR FLEET BONUSES";
 
     private CampaignHud() {
     }
 
+    static int radarHeight(boolean isHD) {
+        return isHD ? 34 : 27;
+    }
+
+    /** Matte radio face with one channel stripe. Keep the text area clear
+     * of chrome, especially at the native 320-pixel virtual height. */
+    static void drawReceiver(fgolGraphics g, int x, int y, int w, int h, int accent, int alpha) {
+        if (w < 6 || h < 6 || alpha <= 0) return;
+        GfxBridge.syncBlendMode(g, RebornGfx.BLEND_NORMAL);
+        g.setBlendColor(-1);
+        g.setColor(((alpha * 226 / 255) << 24) | 0x00151B21);
+        g.fillRect(x, y + 1, w, h - 2);
+        g.setColor(((alpha / 2) << 24) | 0x009DB0B5);
+        g.fillRect(x + 2, y, w - 4, 1);
+        g.setColor(((alpha * 200 / 255) << 24) | 0x00080E13);
+        g.fillRect(x + 2, y + h - 1, w - 4, 1);
+        g.setColor((alpha << 24) | (accent & 0xFFFFFF));
+        g.fillRect(x + 1, y + 2, 2, h - 4);
+    }
+
+    static void resetRadarHints() {
+        nearbyOpTile = -1;
+        lastWarning = null;
+        suggestionMs = warningMs = 0;
+    }
+
     public static void tickAnimation(int deltaMs) {
-        if (deltaMs > 0 && deltaMs <= 100) {
-            animClockMs = (animClockMs + deltaMs) & 0x3FFFFFFF;
+        if (deltaMs <= 0) return;
+        int ms = Math.min(100, deltaMs);
+        animClockMs = (animClockMs + ms) & 0x3FFFFFFF;
+        if (CommsDialogUI.isActive() || RebornBosses.isBossActive() || RebornOps.isOpInProgress()) {
+            return;
         }
+        if (warningMs > 0) {
+            warningMs = Math.max(0, warningMs - ms);
+        } else {
+            suggestionMs = Math.max(0, suggestionMs - ms);
+        }
+    }
+
+    // Only the active task may displace the story for an extended period.
+    // Nearby invitations sound once per approach, with an exit margin to
+    // prevent repeated takeovers while turning at the edge of a region.
+    private static int radarFocus(boolean boss, int ptx, int opTile, String warning) {
+        if (warning == null) {
+            lastWarning = null;
+            warningMs = 0;
+        } else if (!warning.equals(lastWarning)) {
+            lastWarning = warning;
+            warningMs = 3000;
+        }
+        if (boss) return FOCUS_STORY;
+        if (RebornOps.isOpInProgress()) {
+            nearbyOpTile = opTile;
+            suggestionMs = 0;
+            return FOCUS_OP;
+        }
+        int radius = CampaignManager.getCargoDropRadius();
+        if (radius > 0 && Math.abs(ptx - CampaignManager.getTargetTileX()) <= radius + 3) {
+            return FOCUS_STORY;
+        }
+        if (opTile < 0 || ptx < 0 || Math.abs(ptx - opTile) > 24) {
+            nearbyOpTile = -1;
+            suggestionMs = 0;
+        } else if (opTile != nearbyOpTile && Math.abs(ptx - opTile) <= 16) {
+            nearbyOpTile = opTile;
+            suggestionMs = 4200;
+        }
+        if (CommsDialogUI.isActive()) return FOCUS_STORY;
+        if (warningMs > 0) return FOCUS_CAUTION;
+        return suggestionMs > 0 && nearbyOpTile == opTile ? FOCUS_OP : FOCUS_STORY;
     }
 
     private static int getSmoothPulse255(int periodMs) {
@@ -213,11 +279,12 @@ public final class CampaignHud {
             if (fleetCr > 0) {
                 cachedFleetMasteryLine = "FLEET MASTERY: +" + fleetCr + "% CR / +" + fleetClaw + "% CLAW";
             } else {
-                cachedFleetMasteryLine = "UPGRADE SHIPS FOR FLEET MASTERY (+2% CR/CLAW)";
+                cachedFleetMasteryLine = "UPGRADE HULLS FOR FLEET BONUSES";
             }
         }
         if (bank != cachedBankVal || stage != cachedStageVal || apex != cachedApexVal
                 || fleetCr != cachedFleetCrVal || pirate != cachedPirateJammerVal
+                || totalBonus != cachedBonusVal || nextShip != cachedNextShipVal
                 || nextCost != cachedNextShipCostVal || nextDisc != cachedNextShipDiscVal) {
             if (totalBonus > 0) {
                 cachedBankLine = "BANK: " + bank + " CR (+" + totalBonus + "%)";
@@ -234,6 +301,8 @@ public final class CampaignHud {
         cachedFleetCrVal = fleetCr;
         cachedFleetClawVal = fleetClaw;
         cachedPirateJammerVal = pirate;
+        cachedBonusVal = totalBonus;
+        cachedNextShipVal = nextShip;
         cachedNextShipCostVal = nextCost;
         cachedNextShipDiscVal = nextDisc;
     }
@@ -364,7 +433,7 @@ public final class CampaignHud {
                 if (py + pillH > dh - safeB - 70) {
                     py = dh - safeB - 70 - pillH;
                 }
-                RebornUiPanel.drawArcadePanel(g, px, py, pillW, pillH, 2, pillAccent, 224, false);
+                drawReceiver(g, px, py, pillW, pillH, pillAccent, 224);
                 drawClippedFittedShadowed(g, font, topText, px + 5, py + 4, pillW - 10, 32768, topCol, px, py, pillW, pillH);
                 drawClippedFittedShadowed(g, font, botText, px + 5, py + 14, pillW - 10, 32768, botCol, px, py, pillW, pillH);
             }
@@ -466,13 +535,19 @@ public final class CampaignHud {
                                 if (py < safeT + 44) {
                                     py = sy + 6;
                                 }
-                                RebornUiPanel.drawArcadePanel(g, px, py, pillW, pillH, 2, b5Accent, 224, false);
+                                drawReceiver(g, px, py, pillW, pillH, b5Accent, 224);
                                 drawClippedFittedShadowed(g, font, b5Text, px + 5, py + 4, pillW - 10, 32768, b5TxtCol, px, py, pillW, pillH);
                             }
                         }
                     }
                 }
             }
+        }
+
+        int radius = CampaignManager.getCargoDropRadius();
+        if (radius > 0) {
+            paintDropZone(g, font, dw, safeT, curtainBot, ptx, pty, camTileX,
+                    CampaignManager.getTargetTileX(), radius);
         }
 
         // L-02: Stage 6B Visible Sky Harmonic Beacons (vertical light pillars + pulsing sky rings + live sync!)
@@ -485,6 +560,60 @@ public final class CampaignHud {
         paintOpsHvtMarker(g, dw, dh, safeT, safeB, ptx, camTileX, font);
 
         RebornGfx.resetGraphicsState(g);
+    }
+
+    /**
+     * Surface deliveries can span more than one screen. Peg a small arrow
+     * to each visible tile of the actual acceptance zone and
+     * label just one. Sampling from above the lip avoids pointing into a
+     * bunker when a shaft runs all the way down through the surface.
+     */
+    private static void paintDropZone(fgolGraphics g, BitmapFont font, int dw,
+            int safeT, int bottom, int ptx, int pty, int camTileX, int target, int radius) {
+        if (target < 0 || pty >= 16 || (TiledLevel.fpGameCameraY >> 20) >= 16
+                || Math.abs(target - camTileX) > radius + 24) return;
+        int start = Math.max(target - radius, Math.max(ptx, camTileX) - 24);
+        int end = Math.min(target + radius, Math.min(ptx, camTileX) + 24);
+        int labelX = -1;
+        int labelY = 0;
+        int nearest = Integer.MAX_VALUE;
+        boolean armed = Math.abs(ptx - target) <= radius && pty < 16;
+        int accent = armed ? MINT : AMBER;
+        int lift = getSmoothPulse255(1300) * 3 / 255;
+        GfxBridge.syncBlendMode(g, RebornGfx.BLEND_NORMAL);
+        g.setBlendColor(-1);
+        for (int tile = start; tile <= end; tile++) {
+            tmpWorld[0] = TiledLevel.tileCentreToWorldX(tile);
+            tmpWorld[1] = 13 << 20;
+            TiledLevel.worldToScreenPos(tmpScreen, tmpWorld);
+            int x = tmpScreen[0];
+            if (x < 9 || x > dw - 9) continue;
+            int floor = CampaignBridge.getTerrainFloorTileY(tmpWorld[0], 8 << 20);
+            tmpWorld[1] = Math.min(14, floor) << 20;
+            TiledLevel.worldToScreenPos(tmpScreen, tmpWorld);
+            int y = tmpScreen[1] - 8;
+            if (y < safeT + 48 || y > bottom - 4) continue;
+            g.setColor(0xB0151B21);
+            g.fillRect(x - 8, y, 17, 3);
+            g.setColor(accent);
+            g.fillRect(x - 7, y + 1, 15, 1);
+            RebornUiPanel.drawArrowTri(g, x, y - 6 - lift, 4, RebornUiPanel.DIR_DOWN, accent);
+            int dist = Math.abs(tile - target);
+            if (dist < nearest && x >= 42 && x <= dw - 42) {
+                labelX = x;
+                labelY = y - 32;
+                nearest = dist;
+            }
+        }
+        if (labelX >= 0 && labelY > safeT + 34 && font != null) {
+            String label = CampaignManager.getStageIndex() == CampaignManager.STAGE_2C
+                    ? "THROW HERE" : "DROP HERE";
+            int width = CommsDialogUI.measureScaledWidth(font, label, 37683) + 14;
+            int x = labelX - (width >> 1);
+            drawReceiver(g, x, labelY, width, 16, accent, 245);
+            drawClippedFittedShadowed(g, font, label, x + 8, labelY + 4, width - 12, 37683,
+                    PAPER, x, labelY, width, 16);
+        }
     }
 
     /**
@@ -540,16 +669,23 @@ public final class CampaignHud {
         if (isCaveBeacon && (sy < -64 || sy > dh + 64)) {
             return;
         }
-        if (!isCaveBeacon && sy < -48) {
+        if (!isCaveBeacon && (sy < -48 || sy > dh + 70)) {
             return;
         }
 
         int accentArgb = 0xFF000000 | (rgb & 0x00FFFFFF);
         int cleanRgb = rgb & 0x00FFFFFF;
 
+        if (dimSynced) {
+            if (sy >= pillarY && sy < pillarY + pillarH) {
+                RebornUiPanel.drawDiamond(g, sx, sy, 4, 3, 0xA080EDB0);
+            }
+            return;
+        }
+
         // World-anchored vertical beam: compact local column inside caves (never pierces cave ceiling!),
         // upward sky column on surface (never pierces downward into ground!)
-        int beamTop = isCaveBeacon ? (sy - 68) : pillarY;
+        int beamTop = sy - (isCaveBeacon ? 46 : 68);
         int beamBot = isCaveBeacon ? (sy + 12) : (sy + 6);
         int maxBot = pillarY + pillarH;
         if (beamTop < pillarY) {
@@ -560,8 +696,8 @@ public final class CampaignHud {
         }
         int beamH = beamBot - beamTop;
 
-        int outerA = dimSynced ? 22 : (highlightActive ? 48 : (28 + ((pulse255 * 20) / 255)));
-        int coreA = dimSynced ? 56 : (highlightActive ? 116 : (68 + ((pulse255 * 40) / 255)));
+        int outerA = highlightActive ? 42 : 20;
+        int coreA = highlightActive ? 96 : (48 + ((pulse255 * 32) / 255));
         GfxBridge.syncBlendMode(g, RebornGfx.BLEND_ADDITIVE);
         if (beamH > 4) {
             g.setColor((outerA << 24) | cleanRgb);
@@ -574,8 +710,8 @@ public final class CampaignHud {
 
         // Strict world-Y ring anchor (ZERO screen-edge clamping so pillars NEVER follow the player!)
         int ringY = sy;
-        int outerR = dimSynced ? 12 : (13 + ((pulse255 * 5) / 255));
-        int innerR = dimSynced ? 6 : (7 + ((pulse255 * 3) / 255));
+        int outerR = 12 + ((pulse255 * 3) / 255);
+        int innerR = 5;
         int ringRot = (animClockMs * 10000) & 0xFFFFFF;
         if (ringY >= pillarY - 12 && ringY <= maxBot + 12) {
             RebornUiPanel.drawDiamond(g, sx, ringY, innerR, innerR, (0xEE << 24) | cleanRgb);
@@ -584,11 +720,14 @@ public final class CampaignHud {
                     (0xB8 << 24) | cleanRgb, (0x77 << 24) | 0x00FFFFFF, true);
         }
 
+        GfxBridge.syncBlendMode(g, RebornGfx.BLEND_NORMAL);
         if (font != null && title != null && title.length() > 0
                 && ringY >= safeT + 26 && ringY <= dh - safeB - 34) {
             boolean showBar = progressPct >= 0 && progressPct <= 100;
             boolean hasSub = status != null && status.length() > 0;
-            int pillW = 74;
+            int widest = Math.max(CommsDialogUI.measureScaledWidth(font, title, 36044),
+                    CommsDialogUI.measureScaledWidth(font, status, 36044));
+            int pillW = Math.max(68, Math.min(112, widest + 14));
             int pillH = showBar ? 28 : (hasSub ? 25 : 16);
             int px = sx - (pillW >> 1);
             if (px < 8) {
@@ -604,10 +743,10 @@ public final class CampaignHud {
             if (py + pillH > dh - safeB - 46) {
                 py = dh - safeB - 46 - pillH;
             }
-            RebornUiPanel.drawArcadePanel(g, px, py, pillW, pillH, 2, accentArgb, 224, false);
-            drawClippedFittedShadowed(g, font, title, px + 5, py + 4, pillW - 10, 32768, RebornUiPanel.HUD_TEXT_WHITE, px, py, pillW, pillH);
+            drawReceiver(g, px, py, pillW, pillH, accentArgb, 224);
+            drawClippedFittedShadowed(g, font, title, px + 6, py + 4, pillW - 11, 36044, RebornUiPanel.HUD_TEXT_WHITE, px, py, pillW, pillH);
             if (hasSub) {
-                drawClippedFittedShadowed(g, font, status, px + 5, py + 14, pillW - 10, 32768, statusCol, px, py, pillW, pillH);
+                drawClippedFittedShadowed(g, font, status, px + 6, py + 14, pillW - 11, 36044, statusCol, px, py, pillW, pillH);
             }
             if (showBar) {
                 int barX = px + 5;
@@ -659,7 +798,7 @@ public final class CampaignHud {
                 status = BEACON_SYNC_LABELS[bucket];
                 statusCol = 0xFFFFEE55;
             } else {
-                status = LABEL_BEACON_HOVER;
+                status = LABEL_BEACON_CLAW;
                 statusCol = 0xFF98F4FF;
             }
             drawWorldLightBeacon(g, dw, dh, safeT, safeB, pillarY, pillarH,
@@ -772,7 +911,7 @@ public final class CampaignHud {
             int py = chevY - pillH - 3;
             if (py < safeT + 36) py = sy + r + 5;
             if (py + pillH > dh - safeB - 40) py = dh - safeB - 40 - pillH;
-            RebornUiPanel.drawArcadePanel(g, px, py, pillW, pillH, 2, accentArgb, 224, false);
+            drawReceiver(g, px, py, pillW, pillH, accentArgb, 224);
             drawClippedFittedShadowed(g, font, hvtLabel, px + 4, py + 4, pillW - 8, 32768, accentArgb, px, py, pillW, pillH);
             int barX = px + 4;
             int barY = py + pillH - 4;
@@ -790,7 +929,7 @@ public final class CampaignHud {
     }
 
     // =========================================================================
-    // 1. IN-FLIGHT GLOSSY WORLD RADAR + 2D VAULT ARROW + PORTRAIT COMMS BOX
+    // 1. IN-FLIGHT WORLD RADAR + 2D VAULT ARROW + PORTRAIT COMMS BOX
     // =========================================================================
 
     public static void paintGameplayHudAndComms(fgolGraphics g) {
@@ -818,9 +957,9 @@ public final class CampaignHud {
         }
 
         boolean isHD = dh > 360;
-        int stripH = isHD ? 34 : 27;
-        int stripW = (safeW * 44) / 100;
-        int minW = isHD ? 280 : 210;
+        int stripH = radarHeight(isHD);
+        int stripW = (safeW * 48) / 100;
+        int minW = isHD ? 280 : 234;
         int maxW = isHD ? 450 : 320;
         if (stripW < minW) {
             stripW = minW;
@@ -838,57 +977,30 @@ public final class CampaignHud {
         int stripX = safeL + ((safeW - stripW) >> 1);
         int stripY = dh - safeB - stripH - (isHD ? 6 : 4);
 
-        paintWorldRadarStrip(g, stripX, stripY, stripW, stripH, isHD);
-        paint2DVaultArrowIfNeeded(g, stripX + stripW + 4, stripY + 1, stripH - 2, dw - safeR, isHD);
-
-        // Soft-gate under-powered sector danger badge & single active Side Op pill (hidden while CommsBox active -> 0px overlap!)
-        int stackTopY = stripY;
-        String dangerText = CampaignManager.getSectorDangerText();
-        BitmapFont smallFont = FrontEnd.fontSmall != null ? FrontEnd.fontSmall : FrontEnd.font;
-        if (dangerText != null && !CommsDialogUI.isActive() && smallFont != null) {
-            int dwPill = 118;
-            int dhPill = 14;
-            int dxPill = stripX + ((stripW - dwPill) >> 1);
-            int dyPill = stackTopY - dhPill - 2;
-            RebornUiPanel.drawArcadePanel(g, dxPill, dyPill, dwPill, dhPill, 2, 0xFFFF8822, 212, false);
-            drawClippedFittedShadowed(g, smallFont, dangerText, dxPill + 6, dyPill + 4, dwPill - 12, 34406, 0xFFFFBB44, dxPill, dyPill, dwPill, dhPill);
-            stackTopY = dyPill;
+        boolean boss = RebornBosses.isBossActive();
+        int ptx = GameLogic.player == null || GameLogic.player.fpPos == null
+                ? -1 : TiledLevel.worldToTileX(GameLogic.player.fpPos[0]);
+        int opTile = RebornOps.getActiveOpTargetTileX();
+        String danger = CampaignManager.getSectorDangerText();
+        int focus = radarFocus(boss, ptx, opTile, danger);
+        String line = CampaignManager.getRadarObjectiveText();
+        int accent = CampaignManager.getRadarObjectiveColor();
+        int target = CampaignManager.getTargetTileX();
+        if (focus == FOCUS_OP && RebornOps.getRadarOpLine() == null) {
+            focus = FOCUS_STORY;
+        }
+        if (focus == FOCUS_OP) {
+            line = RebornOps.getRadarOpLine();
+            accent = RebornOps.getRadarOpColor();
+            target = opTile;
+        } else if (focus == FOCUS_CAUTION) {
+            line = danger;
+            accent = 0xFFFF9055;
         }
 
-        // §2.1: ONE compact Active Side Op / Story Twist pill above WorldRadar ONLY when !Comms && !Boss!
-        boolean bossActive = false;
-        try {
-            bossActive = RebornBosses.isBossActive();
-        } catch (Throwable ignore) {
-        }
-        if (!CommsDialogUI.isActive() && !bossActive && smallFont != null) {
-            String opLine = null;
-            int opAccent = 0xFF39FF88;
-            try {
-                opLine = RebornOps.getRadarOpLine();
-                opAccent = RebornOps.getRadarOpColor();
-            } catch (Throwable ignore) {
-            }
-            if (opLine != null && opLine.length() > 0) {
-                int opBaseScale = isHD ? 40960 : 36044;
-                int opTextW = CommsDialogUI.measureScaledWidth(smallFont, opLine, opBaseScale);
-                int opPillW = opTextW + 14;
-                int maxOpW = stripW + 24;
-                if (maxOpW > safeW - 32) {
-                    maxOpW = safeW - 32;
-                }
-                if (opPillW > maxOpW) {
-                    opPillW = maxOpW;
-                }
-                if (opPillW < 130) {
-                    opPillW = 130;
-                }
-                int opPillH = isHD ? 16 : 14;
-                int opPillX = stripX + ((stripW - opPillW) >> 1);
-                int opPillY = stackTopY - opPillH - 2;
-                RebornUiPanel.drawArcadePanel(g, opPillX, opPillY, opPillW, opPillH, 2, opAccent, 216, false);
-                drawClippedFittedShadowed(g, smallFont, opLine, opPillX + 6, opPillY + 4, opPillW - 12, opBaseScale, RebornUiPanel.HUD_TEXT_WHITE, opPillX, opPillY, opPillW, opPillH);
-            }
+        paintWorldRadarStrip(g, stripX, stripY, stripW, stripH, isHD, line, accent, target, boss, ptx);
+        if (focus != FOCUS_OP) {
+            paint2DVaultArrowIfNeeded(g, stripX + stripW + 4, stripY + 1, stripH - 2, dw - safeR, isHD);
         }
 
         CommsDialogUI.paint(g, stripY);
@@ -896,18 +1008,10 @@ public final class CampaignHud {
     }
 
     private static void paintWorldRadarStrip(
-            fgolGraphics g, int x, int y, int w, int h, boolean isHD) {
-        int accentCol = CampaignManager.getRadarObjectiveColor();
-
-        // Glossy chamfered compact arcade panel
-        RebornUiPanel.drawArcadePanel(g, x, y, w, h, isHD ? 4 : 3, accentCol, 222, false);
-
-        // Single-goal objective header (cached String - zero allocations, V-02 crisp white + 1px shadow @ 0.675x!)
-        BitmapFont font = FrontEnd.fontSmall;
-        if (font == null) {
-            font = FrontEnd.font;
-        }
-        String objText = CampaignManager.getRadarObjectiveText();
+            fgolGraphics g, int x, int y, int w, int h, boolean isHD,
+            String objText, int accentCol, int targetTileX, boolean boss, int ptx) {
+        drawReceiver(g, x, y, w, h, accentCol, 247);
+        BitmapFont font = FrontEnd.fontSmall != null ? FrontEnd.fontSmall : FrontEnd.font;
         if (font != null && objText != null && objText.length() > 0) {
             int maxTextW = w - 14;
             int baseScale = isHD ? 45875 : 44236; // 0.675x on 320p eliminates smallfont glyph collapse
@@ -932,113 +1036,73 @@ public final class CampaignHud {
         }
 
         g.setBlendColor(-1);
-        g.setColor(0xDC040810);
-        g.fillRect(trackX, trackY, trackW, trackH);
-        g.setColor(0x883D607A);
-        g.drawLine(trackX, trackY, trackX + trackW - 1, trackY);
-        g.drawLine(trackX, trackY + trackH - 1, trackX + trackW - 1, trackY + trackH - 1);
-        g.drawLine(trackX, trackY, trackX, trackY + trackH - 1);
-        g.drawLine(trackX + trackW - 1, trackY, trackX + trackW - 1, trackY + trackH - 1);
+        int pulse255 = getSmoothPulse255(1250);
+        int midY = trackY + (trackH >> 1);
+        g.setColor(0x9971898F);
+        g.fillRect(trackX, midY, trackW, 1);
 
         int worldMaxX = TiledLevel.fpWorldMaxX;
         if (worldMaxX <= 0) {
             worldMaxX = CampaignManager.WORLD_TILES_APPROX << 20;
         }
 
-        // Subtle landmark graduation ticks
-        g.setColor(0x667D9AB8);
+        // A single lit stretch of dial joins the player to the exact marker
+        // named in the readout. Quiet landmarks never compete with this route.
+        int tx = -1;
+        if (boss) {
+            int[] bossPos = RebornBosses.getActiveBossPos();
+            if (bossPos != null && bossPos.length > 0) {
+                tx = worldXToRadarX(bossPos[0], worldMaxX, trackX, trackW);
+                accentCol = 0xFFFF654F;
+            }
+        } else if (targetTileX >= 0) {
+            tx = worldXToRadarX(TiledLevel.tileCentreToWorldX(targetTileX), worldMaxX, trackX, trackW);
+        }
+        if (tx >= 0 && ptx >= 0) {
+            int px = worldXToRadarX(GameLogic.player.fpPos[0], worldMaxX, trackX, trackW);
+            g.setColor(0xA0000000 | (accentCol & 0xFFFFFF));
+            g.fillRect(Math.min(px, tx), midY, Math.abs(tx - px) + 1, 1);
+        }
+        g.setColor(0x8097A8B0);
         for (int i = 0; i < LANDMARK_TILES.length; i++) {
             int lx = worldXToRadarX(TiledLevel.tileCentreToWorldX(LANDMARK_TILES[i]), worldMaxX, trackX, trackW);
-            g.drawLine(lx, trackY + 1, lx, trackY + trackH - 2);
+            g.fillRect(lx, midY - 1, 1, 3);
         }
-
-        // Crimson vertical locked-barrier pips (B1..B4)
         for (int i = 0; i < 4; i++) {
             if (CampaignManager.isBarrierLockedForCurrentShip(i)) {
                 int bx = worldXToRadarX(CampaignManager.BARRIER_TILE_X[i] << 20, worldMaxX, trackX, trackW);
-                g.setColor(0xEEFF3344);
-                g.drawLine(bx, trackY - 1, bx, trackY + trackH);
+                g.setColor(0xEEFF735B);
+                g.fillRect(bx, midY - 3, 1, 6);
             }
         }
-
-        int pulse255 = getSmoothPulse255(1100);
-        int midY = trackY + (trackH >> 1);
-
-        // §1.2 Radio Dale 51.9 FM phosphor-lime diamond pip at tx=231 (pulsing before Pirate Jammer complete!)
-        boolean daleDone = CampaignManager.isPirateJammerUnlocked();
-        boolean daleAvail = false;
-        try {
-            daleAvail = RebornNpcWorld.isDaleAvailableThisRun() || RebornNpcWorld.isShackIntactThisRun();
-        } catch (Throwable ignore) {
-        }
-        if (!daleDone || daleAvail) {
-            int dxDale = worldXToRadarX(TiledLevel.tileCentreToWorldX(CampaignManager.TILE_RADIO_SHACK), worldMaxX, trackX, trackW);
-            if (!daleDone) {
-                int dHalo = 44 + ((pulse255 * 88) / 255);
-                RebornUiPanel.drawDiamond(g, dxDale, midY, 4, 3, (dHalo << 24) | 0x0039FF88);
-                RebornUiPanel.drawDiamond(g, dxDale, midY, 2, 2, 0xFF39FF88);
-            } else {
-                RebornUiPanel.drawDiamond(g, dxDale, midY, 2, 1, 0xAA39FF88);
+        if (!boss) {
+            int shack = CampaignManager.TILE_RADIO_SHACK;
+            boolean station = RebornNpcWorld.isShackIntactThisRun();
+            if (station || (RebornNpcWorld.isDaleAlive() && !RebornNpcWorld.isDaleAboard())) {
+                int dx = worldXToRadarX(TiledLevel.tileCentreToWorldX(shack), worldMaxX, trackX, trackW);
+                boolean tuned = RebornNpcWorld.isDishRelayedThisRun();
+                if (!tuned && Math.abs(ptx - shack) < 24 && !CampaignManager.isPirateJammerUnlocked()) {
+                    RebornUiPanel.drawDiamond(g, dx, midY, 4, 3, ((40 + pulse255 / 3) << 24) | 0x0080EDB0);
+                }
+                RebornUiPanel.drawDiamond(g, dx, midY, 2, 2, tuned ? MINT : 0xAD80EDB0);
             }
-        }
-
-        // §3.1 Discovered (uncleared) Underground Secret pulsing gold "?" / diamond markers on WorldRadar!
-        try {
-            int secCount = RebornOps.getSecretCount();
-            for (int i = 0; i < secCount; i++) {
+            for (int i = 0; i < RebornOps.getSecretCount(); i++) {
                 if (RebornOps.isSecretDiscovered(i) && !RebornOps.isSecretCleared(i)) {
-                    int stx = RebornOps.getSecretRadarTileX(i);
-                    int sxSec = worldXToRadarX(TiledLevel.tileCentreToWorldX(stx), worldMaxX, trackX, trackW);
-                    int sHalo = 42 + ((pulse255 * 96) / 255);
-                    RebornUiPanel.drawDiamond(g, sxSec, midY, 4, 3, (sHalo << 24) | 0x00FFD25A);
-                    RebornUiPanel.drawDiamond(g, sxSec, midY, 2, 2, 0xFFFFEE77);
+                    int tile = RebornOps.getSecretRadarTileX(i);
+                    int sx = worldXToRadarX(TiledLevel.tileCentreToWorldX(tile), worldMaxX, trackX, trackW);
+                    g.setColor(0xD6FFD165);
+                    g.fillRect(sx - 1, midY + 1, 3, 2);
                 }
             }
-        } catch (Throwable ignore) {
         }
-
-        // §2.1 Active Side Op Target Blip + Named HVT Blip on WorldRadar!
-        try {
-            int opTx = RebornOps.getActiveOpTargetTileX();
-            if (opTx >= 0) {
-                int ox = worldXToRadarX(TiledLevel.tileCentreToWorldX(opTx), worldMaxX, trackX, trackW);
-                int opCol = RebornOps.getRadarOpColor();
-                RebornUiPanel.drawDiamond(g, ox, midY, 3, 2, 0xEE000000 | (opCol & 0x00FFFFFF));
+        if (tx >= 0) {
+            int halo = ((48 + pulse255 / 3) << 24) | (accentCol & 0xFFFFFF);
+            RebornUiPanel.drawDiamond(g, tx, midY, 5, 4, halo);
+            if (boss) {
+                RebornUiPanel.drawArrowTri(g, tx, midY, 4, RebornUiPanel.DIR_DOWN, accentCol);
+            } else {
+                RebornUiPanel.drawDiamond(g, tx, midY, 3, 3, accentCol);
             }
-            if (RebornOps.hasActiveHvt()) {
-                int[] hPos = RebornOps.getHvtWorldPos();
-                if (hPos != null && hPos.length >= 1) {
-                    int hx = worldXToRadarX(hPos[0], worldMaxX, trackX, trackW);
-                    int hCol = RebornOps.getHvtColor();
-                    int hHalo = 54 + ((pulse255 * 110) / 255);
-                    RebornUiPanel.drawDiamond(g, hx, midY, 5, 4, (hHalo << 24) | (hCol & 0x00FFFFFF));
-                    RebornUiPanel.drawDiamond(g, hx, midY, 2, 2, 0xFF000000 | (hCol & 0x00FFFFFF));
-                }
-            }
-        } catch (Throwable ignore) {
-        }
-
-        // THE ONE Active Chapter Objective Blip (smooth sinusoidal diamond beacon!)
-        int targetTileX = CampaignManager.getTargetTileX();
-        if (targetTileX >= 0) {
-            int tx = worldXToRadarX(TiledLevel.tileCentreToWorldX(targetTileX), worldMaxX, trackX, trackW);
-            int haloA = 48 + ((pulse255 * 96) / 255);
-            RebornUiPanel.drawDiamond(g, tx, midY, 5, 4, (haloA << 24) | 0x00FFD25A);
-            RebornUiPanel.drawDiamond(g, tx, midY, 3, 2, 0xFFFFD25A);
-        }
-
-        // Active Rival Boss Blip (smooth crimson downward warning chevron!)
-        try {
-            if (RebornBosses.isBossActive()) {
-                int[] bPos = RebornBosses.getActiveBossPos();
-                if (bPos != null && bPos.length >= 1) {
-                    int bx = worldXToRadarX(bPos[0], worldMaxX, trackX, trackW);
-                    int haloA = 60 + ((pulse255 * 120) / 255);
-                    RebornUiPanel.drawDiamond(g, bx, midY, 6, 4, (haloA << 24) | 0x00FF3344);
-                    RebornUiPanel.drawArrowTri(g, bx, midY, 4, 3, 0xFFFF3344);
-                }
-            }
-        } catch (Throwable ignore) {
         }
 
         // Player Blip (crisp cyan-white upward saucer chevron!)
@@ -1130,7 +1194,7 @@ public final class CampaignHud {
 
         int pulse255 = getSmoothPulse255(900);
         int alpha = 190 + ((pulse255 * 65) / 255);
-        RebornUiPanel.drawArcadePanel(g, px, py, size, size, 2, arrowColor, 224, false);
+        drawReceiver(g, px, py, size, size, arrowColor, 224);
         RebornUiPanel.drawArrowTri(g, px + (size >> 1), py + (size >> 1), isHD ? 6 : 5, dir, (alpha << 24) | (arrowColor & 0x00FFFFFF));
     }
 
@@ -1153,7 +1217,7 @@ public final class CampaignHud {
     }
 
     // =========================================================================
-    // 2. GLOSSY PAUSE SCREEN STORY DOSSIER (FULL INTEL LOG + PWR + STAGE)
+    // 2. PAUSE SCREEN STORY DOSSIER (FULL INTEL LOG + PWR + STAGE)
     // =========================================================================
 
     public static void paintPauseDossier(fgolGraphics g) {
@@ -1199,13 +1263,13 @@ public final class CampaignHud {
         }
 
         int rightAvail = (dw - safeR - 12) - (buttonsRight + 14);
-        if (rightAvail >= (isHD ? 235 : 175)) {
+        if (rightAvail >= (isHD ? 235 : 175) && dh - safeT - safeB >= 244) {
             int cardW = rightAvail;
-            if (cardW > (isHD ? 330 : 228)) {
-                cardW = isHD ? 330 : 228;
+            if (cardW > (isHD ? 330 : 246)) {
+                cardW = isHD ? 330 : 246;
             }
             int cardX = dw - safeR - 10 - cardW;
-            int cardH = isHD ? 300 : 230;
+            int cardH = isHD ? 320 : 246;
             int maxCardH = dh - safeT - safeB - 18;
             if (cardH > maxCardH) {
                 cardH = maxCardH;
@@ -1227,172 +1291,78 @@ public final class CampaignHud {
             boolean isHD) {
         int speaker = CampaignManager.getDossierSpeaker();
         int accent = CommsDialogUI.getSpeakerAccent(speaker);
-        int accentRgb = accent & 0x00FFFFFF;
-        int clues = CampaignManager.getUnlockedClueCount();
-        int latestClue = CampaignManager.getLatestClueIndex();
+        int latest = CampaignManager.getLatestClueIndex();
         int mask = CampaignManager.getCluesMask();
+        drawReceiver(g, x, y, w, h, accent, 255);
+        int pad = isHD ? 11 : 9;
+        int left = x + pad;
+        int width = w - pad * 2;
+        int small = isHD ? 42598 : 36044;
+        int body = isHD ? 49152 : 40960;
+        int top = y + pad;
+        int tagW = Math.min(width * 3 / 5,
+                CommsDialogUI.measureScaledWidth(bodyFont, cachedStagePwrTag, small) + 2);
+        drawClippedFitted(g, bodyFont, LABEL_DOSSIER, left, top, width - tagW - 6, small, QUIET, x, y, w, h);
+        drawClippedFitted(g, bodyFont, cachedStagePwrTag, left + width - tagW, top, tagW, small, AMBER, x, y, w, h);
 
-        // Glossy chamfered hero arcade panel
-        RebornUiPanel.drawArcadePanel(g, x, y, w, h, isHD ? 4 : 3, accent, 238, true);
+        // A single, full-width field instruction. This is deliberately not
+        // the radar string, which can temporarily feature a timed side job.
+        int port = h * 29 / 246;
+        int portY = y + h * 25 / 246;
+        RebornGfx.drawPortrait(g, CommsDialogUI.getSpeakerPortraitKey(speaker), left, portY, port, port, 255);
+        int infoX = left + port + 7;
+        int infoW = width - port - 7;
+        drawClippedFitted(g, hdrFont, CampaignManager.getCurrentChapterTitle(), infoX, portY,
+                infoW, isHD ? 34406 : 27852, PAPER, x, y, w, h);
+        drawClippedFitted(g, bodyFont, CampaignManager.getActiveChapterProgressSummary(),
+                infoX, portY + port / 2, infoW, small, accent, x, y, w, h);
+        drawClippedFitted(g, bodyFont, CampaignManager.getPauseGoalText(), left, y + h * 60 / 246,
+                width, body, AMBER, x, y, w, h);
 
-        int pad = isHD ? 10 : 7;
-        int curY = y + pad;
-        int innerW = w - (pad * 2);
-
-        // Header: STORY DOSSIER (left) + STAGE XX - PWR YY (right)
-        int tagScale = isHD ? 45875 : 36044;
-        drawClippedFitted(g, bodyFont, LABEL_DOSSIER, x + pad, curY, innerW - 86, tagScale, accent, x, y, w, h);
-        int stTagW = CommsDialogUI.measureScaledWidth(bodyFont, cachedStagePwrTag, tagScale);
-        if (stTagW > 110) {
-            stTagW = 110;
-        }
-        drawClippedFitted(g, bodyFont, cachedStagePwrTag, x + w - pad - stTagW, curY, stTagW + 4, tagScale, 0xFFFFD866, x, y, w, h);
-
-        curY += isHD ? 17 : 12;
+        // The last thing the pilot heard remains readable after the call.
+        // On a fresh run, put the next upgrade and its cost in this space.
+        boolean replay = CommsDialogUI.lastLine1().length() > 0;
+        int step = h * 13 / 246;
+        int callY = y + h * 82 / 246;
         g.setBlendColor(-1);
-        g.setColor(0x66000000 | accentRgb);
-        g.fillRect(x + pad, curY, innerW, 1);
-        curY += isHD ? 7 : 5;
+        g.setColor(0x37000000);
+        g.fillRect(left - 3, callY - 5, width + 6, step * 3 + 7);
+        drawClippedFitted(g, bodyFont, replay ? CommsDialogUI.lastCallsign() : "HANGAR",
+                left, callY, width, small, MINT, x, y, w, h);
+        drawClippedFitted(g, bodyFont, replay ? CommsDialogUI.lastLine1() : cachedNextGoalLine,
+                left, callY + step, width, body, PAPER, x, y, w, h);
+        drawClippedFitted(g, bodyFont, replay ? CommsDialogUI.lastLine2() : cachedFleetMasteryLine,
+                left, callY + step * 2, width, body, PAPER, x, y, w, h);
 
-        // Portrait + Chapter Title + Active Stage Progress
-        int portSize = isHD ? 50 : 34;
-        int portX = x + pad;
-        int portY = curY;
-        g.setColor(0xE0050911);
-        g.fillRect(portX, portY, portSize, portSize);
-        RebornGfx.drawPortrait(g, CommsDialogUI.getSpeakerPortraitKey(speaker), portX, portY, portSize, portSize, 255);
-        g.setColor(0xCC000000 | accentRgb);
-        g.drawLine(portX - 1, portY - 1, portX + portSize, portY - 1);
-        g.drawLine(portX - 1, portY + portSize, portX + portSize, portY + portSize);
-        g.drawLine(portX - 1, portY - 1, portX - 1, portY + portSize);
-        g.drawLine(portX + portSize, portY - 1, portX + portSize, portY + portSize);
-
-        int infoX = portX + portSize + (isHD ? 9 : 6);
-        int infoW = (x + w - pad) - infoX;
-        int chScale = isHD ? 34406 : 27852;
-        drawClippedFitted(g, hdrFont, CampaignManager.getCurrentChapterTitle(), infoX, portY, infoW, chScale, 0xFFFFFFFF, x, y, w, h);
-
-        int goalScale = isHD ? 44236 : 36044;
-        drawClippedFitted(g, bodyFont, CampaignManager.getActiveChapterProgressSummary(), infoX, portY + (isHD ? 19 : 13), infoW, goalScale, 0xFFFFD866, x, y, w, h);
-        drawClippedFitted(g, bodyFont, CampaignManager.getRadarObjectiveText(), infoX, portY + (isHD ? 34 : 23), infoW, isHD ? 39321 : 32768, 0xFF9CD4FF, x, y, w, h);
-
-        curY = portY + portSize + (isHD ? 9 : 6);
-        g.setBlendColor(-1);
-        g.setColor(0x44FFFFFF);
-        g.fillRect(x + pad, curY, innerW, 1);
-        curY += isHD ? 7 : 5;
-
-        // Latest Mystery Clue (full 2 lines)
-        String clueTitle;
-        String cl1;
-        String cl2;
-        if (latestClue >= 0) {
-            clueTitle = CampaignManager.CLUE_TITLES[latestClue];
-            cl1 = CampaignManager.CLUE_LINE1[latestClue];
-            cl2 = CampaignManager.CLUE_LINE2[latestClue];
-        } else {
-            clueTitle = CampaignManager.DOSSIER_LOCKED_TITLE;
-            cl1 = CampaignManager.DOSSIER_LOCKED_LINE1;
-            cl2 = CampaignManager.DOSSIER_LOCKED_LINE2;
-        }
-
-        int ctScale = isHD ? 45875 : 36044;
-        int cbScale = isHD ? 42598 : 34406;
-        drawClippedFitted(g, bodyFont, clueTitle, x + pad, curY, innerW, ctScale, 0xFFFFD25A, x, y, w, h);
-        curY += isHD ? 15 : 11;
-        drawClippedFitted(g, bodyFont, cl1, x + pad, curY, innerW, cbScale, 0xFFEAF2FA, x, y, w, h);
-        curY += isHD ? 13 : 10;
-        drawClippedFitted(g, bodyFont, cl2, x + pad, curY, innerW, cbScale, 0xFFEAF2FA, x, y, w, h);
-        curY += isHD ? 16 : 12;
-
-        // §1.2 + §2.1 + §7.3 Pause Dossier Footer: Active Op + Radio Dale + SECRETS/RELICS/BP Meta Summary (0px overlap!)
-        int pipAreaY = y + h - (isHD ? 38 : 28);
-        int metaLineY = pipAreaY - (isHD ? 15 : 11);
-        int sideLineY = metaLineY - (isHD ? 14 : 10);
-        int opLineY = sideLineY - (isHD ? 14 : 10);
-        int perkDividerY = opLineY - (isHD ? 4 : 3);
-        if (clues > 1) {
-            int logScale = isHD ? 36044 : 29491;
-            int logStep = isHD ? 12 : 9;
-            for (int i = 0; i < 6; i++) {
-                if (i == latestClue || (mask & (1 << i)) == 0) {
-                    continue;
-                }
-                if (curY + logStep > perkDividerY - 2) {
-                    break;
-                }
-                drawClippedFitted(g, bodyFont, CampaignManager.CLUE_SHORT_SUMMARIES[i], x + pad, curY, innerW, logScale, 0xFFB8D4EC, x, y, w, h);
-                curY += logStep;
-            }
-        }
-
-        int perkScale = isHD ? 36044 : 29491;
-        g.setBlendColor(-1);
-        g.setColor(0x4438E8FF);
-        g.fillRect(x + pad, perkDividerY, innerW, 1);
-
-        // Row A: Active Side Op (or Fleet Mastery when no active Op)
-        String pauseOp = null;
-        try {
-            pauseOp = RebornOps.getPauseOpLine();
-        } catch (Throwable ignore) {
-        }
-        if (pauseOp != null && pauseOp.length() > 0) {
-            drawClippedFitted(g, bodyFont, pauseOp, x + pad, opLineY, innerW, perkScale, 0xFF7CFFB2, x, y, w, h);
-        } else {
-            drawClippedFitted(g, bodyFont, cachedFleetMasteryLine, x + pad, opLineY, innerW, perkScale, 0xFF66E8FF, x, y, w, h);
-        }
-
-        // Row B: Restored Radio Dale 51.9 FM / Pirate Jammer status (§1.2)
-        drawClippedFitted(g, bodyFont, CampaignManager.getSideQuestDossierLine(), x + pad, sideLineY, innerW, perkScale, CampaignManager.getSideQuestDossierColor(), x, y, w, h);
-
-        // Row C: SECRETS X/4 - RELICS Y/6 - BP Z/15 (§7.3)
-        String metaLine = null;
-        try {
-            metaLine = RebornOps.getPauseMetaSummaryLine();
-        } catch (Throwable ignore) {
-        }
-        if (metaLine != null && metaLine.length() > 0) {
-            drawClippedFitted(g, bodyFont, metaLine, x + pad, metaLineY, innerW, perkScale, 0xFFFFD866, x, y, w, h);
-        } else {
-            drawClippedFitted(g, bodyFont, cachedFleetMasteryLine, x + pad, metaLineY, innerW, perkScale, 0xFF66E8FF, x, y, w, h);
-        }
-
-        // Glossy Beveled 6-Pip Mystery Clue Progress Bar
-        int pipGap = 4;
-        int pipW = (innerW - (pipGap * 5)) / 6;
-        int pipH = isHD ? 7 : 5;
+        int clueY = y + h * 133 / 246;
+        String clue = latest >= 0 ? CampaignManager.CLUE_TITLES[latest] : CampaignManager.DOSSIER_LOCKED_TITLE;
+        String line1 = latest >= 0 ? CampaignManager.CLUE_LINE1[latest] : CampaignManager.DOSSIER_LOCKED_LINE1;
+        String line2 = latest >= 0 ? CampaignManager.CLUE_LINE2[latest] : CampaignManager.DOSSIER_LOCKED_LINE2;
+        drawClippedFitted(g, bodyFont, clue, left, clueY, width - 49, small, AMBER, x, y, w, h);
         g.setBlendColor(-1);
         for (int i = 0; i < 6; i++) {
-            int px = x + pad + (i * (pipW + pipGap));
-            boolean unlocked = (mask & (1 << i)) != 0;
-            g.setColor(0xCC060C16);
-            g.fillRect(px, pipAreaY, pipW, pipH);
-            if (unlocked) {
-                g.setColor(0xFFFFD25A);
-                g.fillRect(px + 1, pipAreaY + 1, pipW - 2, pipH - 2);
-                g.setColor(0x66FFFFFF);
-                g.fillRect(px + 1, pipAreaY + 1, pipW - 2, 1);
-            } else {
-                g.setColor(0x553A5068);
-                g.fillRect(px + 1, pipAreaY + 1, pipW - 2, pipH - 2);
-            }
+            g.setColor((mask & (1 << i)) != 0 ? AMBER : 0x66556F78);
+            g.fillRect(left + width - 40 + i * 7, clueY + 3, 5, 3);
         }
+        drawClippedFitted(g, bodyFont, line1, left, clueY + step, width, small, QUIET, x, y, w, h);
+        drawClippedFitted(g, bodyFont, line2, left, clueY + step * 2, width, small, QUIET, x, y, w, h);
 
-        // Bottom Ship #6 Blueprint / Apex status line
-        String bpText;
-        int bpColor;
-        if (CampaignBridge.isShip6Owned()) {
-            bpText = LABEL_BP_OWNED;
-            bpColor = 0xFF55F0FF;
-        } else if (CampaignManager.isShip6BlueprintUnlocked()) {
-            bpText = LABEL_BP_READY;
-            bpColor = 0xFFFFD25A;
-        } else {
-            bpText = LABEL_BP_LOCKED;
-            bpColor = 0xFF9EB4CC;
-        }
-        drawClippedFitted(g, bodyFont, bpText, x + pad, pipAreaY + pipH + (isHD ? 7 : 4), innerW, isHD ? 39321 : 32768, bpColor, x, y, w, h);
+        int extraY = y + h * 183 / 246;
+        g.setBlendColor(-1);
+        g.setColor(0x50688792);
+        g.fillRect(left, extraY - 7, width, 1);
+        String op = RebornOps.getPauseOpLine();
+        drawClippedFitted(g, bodyFont, op == null ? cachedFleetMasteryLine : op,
+                left, extraY, width, small, PAPER, x, y, w, h);
+        drawClippedFitted(g, bodyFont, CampaignManager.getSideQuestDossierLine(),
+                left, extraY + step, width, small, CampaignManager.getSideQuestDossierColor(), x, y, w, h);
+        drawClippedFitted(g, bodyFont, RebornOps.getPauseMetaSummaryLine(),
+                left, extraY + step * 2, width, small, QUIET, x, y, w, h);
+        String bp = CampaignBridge.isShip6Owned() ? LABEL_BP_OWNED
+                : CampaignManager.isShip6BlueprintUnlocked() ? LABEL_BP_READY : LABEL_BP_LOCKED;
+        String danger = CampaignManager.getSectorDangerText();
+        drawClippedFitted(g, bodyFont, danger == null ? bp : danger, left, extraY + step * 3,
+                width, small, danger == null ? QUIET : AMBER, x, y, w, h);
     }
 
     private static void paintPauseCompactDossierBars(
@@ -1410,13 +1380,13 @@ public final class CampaignHud {
         int latestClue = CampaignManager.getLatestClueIndex();
         int mask = CampaignManager.getCluesMask();
 
-        // Top compact glossy Chapter, Stage/PWR & Fleet Mastery bar (y=3..45, >=8px above menuPause y=53!)
+        // Top compact Chapter, Stage/PWR & Fleet Mastery bar (y=3..45, >=8px above menuPause y=53!)
         int topH = isHD ? 56 : 42;
         int topY = safeT + 3;
-        RebornUiPanel.drawArcadePanel(g, barX, topY, barW, topH, 3, 0xFFFFD25A, 232, false);
+        drawReceiver(g, barX, topY, barW, topH, 0xFFFFD25A, 232);
 
         int pad = 8;
-        drawClippedFitted(g, hdrFont, CampaignManager.getCurrentChapterTitle(), barX + pad, topY + 3, barW - 120, isHD ? 32768 : 26214, 0xFFFFFFFF, barX, topY, barW, topH);
+        drawClippedFitted(g, hdrFont, CampaignManager.getCurrentChapterTitle(), barX + pad, topY + 4, barW - 120, isHD ? 32768 : 26214, 0xFFFFFFFF, barX, topY, barW, topH);
         int tagScale = isHD ? 42598 : 34406;
         int cw = CommsDialogUI.measureScaledWidth(bodyFont, cachedStagePwrTag, tagScale);
         drawClippedFitted(g, bodyFont, cachedStagePwrTag, barX + barW - pad - cw, topY + 4, cw + 4, tagScale, 0xFFFFD866, barX, topY, barW, topH);
@@ -1425,28 +1395,26 @@ public final class CampaignHud {
         int subRowY = topY + (isHD ? 39 : 29);
         int subScale = isHD ? 37683 : 31130;
         int innerBarW = barW - (pad * 2);
-        String compactSub = null;
-        try {
-            compactSub = RebornOps.getPauseMetaSummaryLine();
-        } catch (Throwable ignore) {
-        }
-        if (compactSub == null || compactSub.length() == 0) {
-            compactSub = cachedFleetMasteryLine;
-        }
-        drawClippedFitted(g, bodyFont, compactSub, barX + pad, subRowY, innerBarW, subScale, 0xFFFFD866, barX, topY, barW, topH);
+        String op = RebornOps.getPauseOpLine();
+        String compactSub = op != null && RebornOps.isOpInProgress()
+                ? op : CampaignManager.getSideQuestDossierLine();
+        drawClippedFitted(g, bodyFont, compactSub, barX + pad, subRowY, innerBarW, subScale, MINT, barX, topY, barW, topH);
 
-        // Bottom compact glossy Mystery Clue + 6-pip bar
+        // Compact phones can only fit one three-line item below the menu.
         int botH = isHD ? 52 : 42;
         int botY = dh - safeB - botH - 4;
-        RebornUiPanel.drawArcadePanel(g, barX, botY, barW, botH, 3, 0xFF38E8FF, 232, false);
+        drawReceiver(g, barX, botY, barW, botH, MINT, 245);
+        boolean replay = CommsDialogUI.lastLine1().length() > 0;
+        String title = replay ? CommsDialogUI.lastCallsign() :
+                (latestClue >= 0 ? CampaignManager.CLUE_TITLES[latestClue] : CampaignManager.DOSSIER_LOCKED_TITLE);
+        String l1 = replay ? CommsDialogUI.lastLine1() :
+                (latestClue >= 0 ? CampaignManager.CLUE_LINE1[latestClue] : CampaignManager.DOSSIER_LOCKED_LINE1);
+        String l2 = replay ? CommsDialogUI.lastLine2() :
+                (latestClue >= 0 ? CampaignManager.CLUE_LINE2[latestClue] : CampaignManager.DOSSIER_LOCKED_LINE2);
+        int s = isHD ? 44236 : 40960;
+        drawClippedFitted(g, bodyFont, title, barX + pad, botY + 4, barW - 96, s, 0xFFFFD25A, barX, botY, barW, botH);
 
-        String title = (latestClue >= 0) ? CampaignManager.CLUE_TITLES[latestClue] : CampaignManager.DOSSIER_LOCKED_TITLE;
-        String l1 = (latestClue >= 0) ? CampaignManager.CLUE_LINE1[latestClue] : CampaignManager.DOSSIER_LOCKED_LINE1;
-        String l2 = (latestClue >= 0) ? CampaignManager.CLUE_LINE2[latestClue] : CampaignManager.DOSSIER_LOCKED_LINE2;
-        int s = isHD ? 40960 : 34406;
-        drawClippedFitted(g, bodyFont, title, barX + pad, botY + 3, barW - 96, s, 0xFFFFD25A, barX, botY, barW, botH);
-
-        // 6 compact glossy pips on bottom-bar top-right
+        // 6 compact pips on bottom-bar top-right
         int pipW = 10;
         int pipGap = 3;
         int pipsStartX = barX + barW - pad - (6 * pipW + 5 * pipGap);
@@ -1462,7 +1430,7 @@ public final class CampaignHud {
     }
 
     // =========================================================================
-    // 3. GLOSSY MAP SCREEN SECTOR DOSSIER, CLEARANCE BADGES & TARGET PILL
+    // 3. MAP SCREEN SECTOR DOSSIER, CLEARANCE BADGES & TARGET PILL
     // =========================================================================
 
     public static void paintMapDossier(fgolGraphics g) {
@@ -1561,8 +1529,8 @@ public final class CampaignHud {
         boolean zoneAllowed = CampaignManager.isDropZoneAllowed(selZone);
         int panelAccent = zoneAllowed ? 0xFF55FFA8 : 0xFFFF4444;
 
-        // Glossy chamfered hero arcade panel
-        RebornUiPanel.drawArcadePanel(g, boxX, boxY, boxW, boxH, isHD ? 4 : 3, panelAccent, 232, true);
+        // Match the radio face used in flight.
+        drawReceiver(g, boxX, boxY, boxW, boxH, panelAccent, 232);
 
         int pad = isHD ? 10 : 6;
         int innerW = boxW - (pad * 2);
@@ -1596,7 +1564,7 @@ public final class CampaignHud {
         if (MapScreen.ctrlStartPoint != null) {
             for (int i = 1; i < MapScreen.ctrlStartPoint.length; i++) {
                 GuiControl pin = MapScreen.ctrlStartPoint[i];
-                if (pin != null && !CampaignManager.isDropZoneAllowed(i)) {
+                if (pin != null && pin.clipRect != null && !CampaignManager.isDropZoneAllowed(i)) {
                     int lx = pin.clipRect.x0 + (pin.clipRect.w >> 1);
                     int ly = pin.clipRect.y0 + pin.clipRect.h - 2;
                     RebornUiPanel.drawDiamond(g, lx, ly, 4, 3, 0xEEFF3344);
@@ -1605,7 +1573,7 @@ public final class CampaignHud {
             }
         }
 
-        // S-02: Highlight active Chapter's recommended Drop Zone pin with glossy TARGET badge,
+        // S-02: Highlight active Chapter's recommended Drop Zone pin with TARGET badge,
         // NEVER stamping TARGET onto a locked Drop Zone pin (falls back to highest unlocked pin <= recZone)!
         int recZone = CampaignManager.getRecommendedDropZone();
         if (recZone > 0 && !CampaignManager.isDropZoneAllowed(recZone)) {
@@ -1621,7 +1589,7 @@ public final class CampaignHud {
         if (recZone >= 0 && MapScreen.ctrlStartPoint != null && recZone < MapScreen.ctrlStartPoint.length
                 && CampaignManager.isDropZoneAllowed(recZone)) {
             GuiControl pin = MapScreen.ctrlStartPoint[recZone];
-            if (pin != null) {
+            if (pin != null && pin.clipRect != null) {
                 int pillTagScale = isHD ? 42598 : 34406;
                 int tw = CommsDialogUI.measureScaledWidth(bodyFont, LABEL_NEXT_TAG, pillTagScale);
                 int pillW = tw + 10;
@@ -1662,17 +1630,23 @@ public final class CampaignHud {
                     int pxRight = pin.clipRect.x0 + pin.clipRect.w + 3;
                     int pxLeft = pin.clipRect.x0 - pillW - 3;
                     if (pxRight + pillW <= dw - safeR - 2
-                            && !rectsOverlapPadded(pxRight, pyMid, pillW, pillH, boxX, boxY, boxW, boxH, 2)) {
+                            && !rectsOverlapPadded(pxRight, pyMid, pillW, pillH, boxX, boxY, boxW, boxH, 2)
+                            && !rectsOverlapPadded(pxRight, pyMid, pillW, pillH, engX0, engY0, engW, engH, 2)) {
                         pxFinal = pxRight;
                         ptrDir = 0;
-                    } else if (pxLeft >= safeL + 2) {
+                    } else if (pxLeft >= safeL + 2
+                            && !rectsOverlapPadded(pxLeft, pyMid, pillW, pillH, boxX, boxY, boxW, boxH, 2)
+                            && !rectsOverlapPadded(pxLeft, pyMid, pillW, pillH, engX0, engY0, engW, engH, 2)) {
                         pxFinal = pxLeft;
                         ptrDir = 1;
+                    } else {
+                        RebornGfx.resetGraphicsState(g);
+                        return;
                     }
                     pyFinal = pyMid;
                 }
 
-                RebornUiPanel.drawArcadePanel(g, pxFinal, pyFinal, pillW, pillH, 2, 0xFFFFD25A, 232, false);
+                drawReceiver(g, pxFinal, pyFinal, pillW, pillH, 0xFFFFD25A, 232);
                 drawClippedFittedShadowed(g, bodyFont, LABEL_NEXT_TAG, pxFinal + 5, pyFinal + 4, tw + 2, pillTagScale, 0xFFFFD25A, pxFinal, pyFinal, pillW, pillH);
                 if (ptrDir == 3) {
                     RebornUiPanel.drawArrowTri(g, pxFinal + (pillW >> 1), pyFinal + pillH + 2, 3, 3, 0xFFFFD25A);
@@ -1728,7 +1702,7 @@ public final class CampaignHud {
             leftX = btnX0 - 6 - leftW;
         }
         if (leftW >= 110) {
-            RebornUiPanel.drawArcadePanel(g, leftX, cardY, leftW, cardH, 2, 0xFF38E8FF, 224, false);
+            drawReceiver(g, leftX, cardY, leftW, cardH, 0xFF38E8FF, 224);
             drawClippedFitted(g, bodyFont, CampaignManager.getActiveChapterProgressSummary(), leftX + 6, cardY + 4, leftW - 12, 34406, 0xFFFFD866, leftX, cardY, leftW, cardH);
             drawClippedFitted(g, bodyFont, cachedGameOverLeftLine2, leftX + 6, cardY + 16, leftW - 12, 32768, 0xFF9CD4FF, leftX, cardY, leftW, cardH);
         }
@@ -1741,7 +1715,7 @@ public final class CampaignHud {
         if (rightW >= 110) {
             boolean ready = cachedNextGoalLine.indexOf("READY") >= 0;
             int accent = ready ? 0xFF55FFA8 : 0xFFFFD25A;
-            RebornUiPanel.drawArcadePanel(g, rightX, cardY, rightW, cardH, 2, accent, 224, false);
+            drawReceiver(g, rightX, cardY, rightW, cardH, accent, 224);
             drawClippedFitted(g, bodyFont, cachedBankLine, rightX + 6, cardY + 4, rightW - 12, 34406, 0xFFFFFFFF, rightX, cardY, rightW, cardH);
             drawClippedFitted(g, bodyFont, cachedNextGoalLine, rightX + 6, cardY + 16, rightW - 12, 32768, ready ? 0xFF55FFA8 : 0xFFFFD866, rightX, cardY, rightW, cardH);
         }

@@ -101,7 +101,7 @@ public final class RebornBosses {
     private static final String[] DMG_POPUP_CACHE = new String[400];
     static {
         for (int i = 0; i < 400; i++) {
-            DMG_POPUP_CACHE[i] = i + "!";
+            DMG_POPUP_CACHE[i] = String.valueOf(i);
         }
     }
 
@@ -250,44 +250,17 @@ public final class RebornBosses {
 
     private static final String STR_ARCHON_REMATCH_DOWN = "ARCHON-ZERO DEFEATED!";
     private static final String STR_REFLECT_HIT = "REFLECT HIT!";
-    private static final String STR_SHIELDED = "AEGIS SHIELDED!";
+    private static final String STR_SHIELDED = "CUT THE BLUE LINES";
     private static final String STR_TELEGRAPH_BROKEN = "TELEGRAPH BROKEN!";
     private static final String STR_DISRUPTED = "DISRUPTED!";
     private static final String STR_GRAV_LOCKED = "GRAV-LOCKED!";
     private static final String STR_DRONE_CAPTURED = "DRONE CAPTURED!";
-    private static final String STR_HIVE_OVERLOAD = "HIVE OVERLOAD!";
     private static final String STR_TETHER_SNAPPED = "TETHER SNAPPED!";
-    private static final String STR_AEGIS_SHATTERED = "AEGIS SHATTERED!";
-    private static final String STR_DECOY_SHATTERED = "DECOY SHATTERED!";
-    private static final String STR_TARGET_REVEALED = "TARGET REVEALED!";
-    private static final String STR_MIRAGE_CRASHED = "MIRAGE CRASHED!";
     private static final String STR_SHARD_RIPPED = "SHARD RIPPED!";
     private static final String STR_PHALANX_BLOCKED = "PHALANX BLOCKED - USE SHARDS!";
     private static final String STR_PHALANX_BREACHED = "PHALANX BREACHED!";
     private static final String STR_MONOLITH_SHATTER = "MONOLITH SHATTER!";
-    private static final String STR_STAGGER_BREAK = "STAGGER BREAK!";
-    private static final String STR_HYPER_ARMOR = "UNSTOPPABLE!";
     private static final String STR_BOSS_REGEN = "LOCKDOWN REGEN!";
-
-    private static final String STR_POP_OVERLOAD = "OVERLOAD!";
-    private static final String STR_POP_SHATTER = "SHATTER!";
-    private static final String STR_POP_CRASH = "MIRAGE BREAK!";
-    private static final String STR_POP_DECOY = "DECOY!";
-    private static final String STR_POP_BREACH = "BREACH!";
-    private static final String STR_POP_STAGGER = "STAGGER!";
-    private static final String STR_POP_BLOCKED = "BLOCKED";
-
-    private static final String STR_HUD_VALK_P2 = "VALKYRIE [HIVE SURGE]";
-    private static final String STR_HUD_VALK_STAGGER = "VALKYRIE [BAY OVERLOAD!]";
-    private static final String STR_HUD_ICARUS_P1_1 = "ICARUS [AEGIS: 1 POD]";
-    private static final String STR_HUD_ICARUS_P1_2 = "ICARUS [AEGIS: 2 PODS]";
-    private static final String STR_HUD_ICARUS_P2_3 = "ICARUS [AEGIS: 3 PODS]";
-    private static final String STR_HUD_ICARUS_BROKEN = "ICARUS [AEGIS BROKEN!]";
-    private static final String STR_HUD_NIGHT_MIRAGE = "NIGHTSHADE-9 [PRISM MIRAGE]";
-    private static final String STR_HUD_NIGHT_EXPOSED = "NIGHTSHADE-9 [MIRAGE BROKEN!]";
-    private static final String STR_HUD_ARCHON_P1 = "ARCHON-ZERO [P1: ORBITAL]";
-    private static final String STR_HUD_ARCHON_P2 = "ARCHON-ZERO [P2: PHALANX]";
-    private static final String STR_HUD_ARCHON_P3 = "ARCHON-ZERO [P3: ECLIPSE]";
 
     // Hardcore v3 Boss Curves (#138 & PLAYTEST_HARDCORE_CHALLENGE.md)
     private static final int[] BOSS_MAX_HP = {360, 480, 640, 880};
@@ -300,11 +273,14 @@ public final class RebornBosses {
     private static final int[] BOSS_BOLT_DMG_HP = {11, 15, 18, 22};
     private static final int[] BOSS_MISSILE_DMG_HP = {34, 44, 54, 66};
     private static final int ARCHON_BEAM_DMG_HP = 30;
-    private static final int ARCHON_BEAM_TELEGRAPH = 68813;                             // 1.05s laser warning
+    private static final int ARCHON_BEAM_TELEGRAPH = 98304; // 1.5s to release cargo or dodge
+    private static final int AIM_COMMIT_FP = 23593;         // final 0.36s, no tracking
+    private static final int ARCHON_FORK = 1580000;         // twin beams start at +/-34 degrees
+    private static final int ARCHON_SWEEP = 980000;         // solo beam starts at +/-21 degrees
     private static final int ARCHON_BEAM_DURATION = 111411;                             // 1.70s P2 dual scissor sweep
     private static final int ARCHON_BEAM_P3_DURATION = 75366;                           // 1.15s P3 fast lance sweep
     private static final int[] BOSS_SHATTER_BONUS = {10, 12, 12, 16};
-    private static final int[] BOSS_SAT_COUNTER_DMG = {36, 38, 34, 40};                 // Drone/Pod/Mirage/Shard counter!
+    private static final int[] BOSS_SAT_COUNTER_DMG = {48, 62, 34, 88};                 // Drone/Pod/Mirage/Shard counter!
     private static final int[] BOSS_SAT_COUNTER_POISE = {75, 80, 85, 90};
     private static final int[] BOSS_SHATTER_STAGGER = {144179, 131072, 131072, 144179}; // 2.2s, 2.0s, 2.0s, 2.2s
     private static final int[] BOSS_SCORE_BONUS = {8000, 14000, 22000, 40000};
@@ -475,6 +451,9 @@ public final class RebornBosses {
     private static final int[] beamEndPos = new int[2];
     private static final int[] beamEndPos2 = new int[2];
     private static final int[] telegraphAimEnd = new int[2];
+    private static final int[] telegraphDir = new int[2];
+    private static boolean sweepClockwise;
+    private static final int[] tetherAnchor = new int[2];
 
     // Nightshade Mirage & Decoy Neural-Feedback state (ZERO extra textures!)
     private static int fpDashTimer = 0;
@@ -510,7 +489,7 @@ public final class RebornBosses {
     private static int snapDstX = 0;
     private static int snapDstY = 0;
 
-    // Mid-boss heal cap timer (max 1 health orb per 20s, 0 on Apex IV+)
+    // Mid-boss heal cap timer (max one health orb per 20s, 25s on Apex IV+)
     private static int fpMidBossHealCooldown = 0;
     private static int fpPowerupScanTimer = 0;
 
@@ -2198,7 +2177,6 @@ public final class RebornBosses {
                 // Hardcore v3: Trigger 4.5s Hyper-Armor immediately after stagger ends!
                 fpHyperArmorTimer = BOSS_HYPER_ARMOR_DUR;
                 bossPoise = 0;
-                showWorldCallout(STR_HYPER_ARMOR, 0xFFFFEA88, bossPos);
                 // P2-06: Activate deferred Archon Harmonic Phase Barrier cleanly after stagger ends
                 if (pendingArchonBarrier && activeBossId == BOSS_ARCHON && !bossDying && bossHp > 0) {
                     pendingArchonBarrier = false;
@@ -2479,7 +2457,7 @@ public final class RebornBosses {
                     // Phase 1: 0.85s lock-on telegraph (satTimer > 0), Phase 2: high-speed swoop (satTimer <= 0 down to -78643)
                     satTimer[i] -= dt;
                     if (satTimer[i] > 0) {
-                        if (player != null) {
+                        if (player != null && satTimer[i] > AIM_COMMIT_FP) {
                             satVx[i] = player.fpPos[0];
                             satVy[i] = player.fpPos[1];
                         }
@@ -2729,6 +2707,16 @@ public final class RebornBosses {
         int counterPoise = BOSS_SAT_COUNTER_POISE[activeBossId];
         int applied = applyBossDamageInternal(counterDmg, false, true, false, true, -1, counterDmg + 16, counterPoise, hitPos);
 
+        if (applied <= 0 || bossDying) {
+            return;
+        }
+        // A returned shard interrupts a charging beam like other cargo.
+        if (activeBossId == BOSS_ARCHON && fpTelegraphTimer > 0 && nextAttackKind == 2) {
+            fpAttackTimer = 0;
+            fpTelegraphTimer = 0;
+            attackIndex++;
+        }
+
         // Dramatic signature payoff regardless of Hyper-Armor
         triggerHitStop(HITSTOP_DEFAULT_FP);
         triggerShockwave(BOSS_BAR_COLORS[activeBossId]);
@@ -2747,8 +2735,6 @@ public final class RebornBosses {
             defenseActive = false;
             applySignatureStagger(BOSS_SHATTER_STAGGER[0], true);
             spawnDebrisBurst(bossPos[0], bossPos[1], 0xFFFF9933, 6);
-            showWorldCallout(STR_HIVE_OVERLOAD, 0xFFFF9933, bossPos);
-            spawnFloatingPopup(bossPos[0], bossPos[1] - 229376, STR_POP_OVERLOAD, 0xFFFFCC44);
         } else if (activeBossId == BOSS_ICARUS) {
             // Direct thrown Relay Pod short-circuits ALL remaining tethered pods & collapses Aegis!
             for (int k = 0; k < MAX_SATS; k++) {
@@ -2763,8 +2749,6 @@ public final class RebornBosses {
             fpShieldRebuildTimer = 0;
             applySignatureStagger(BOSS_SHATTER_STAGGER[1], true);
             spawnDebrisBurst(bossPos[0], bossPos[1], 0xFF38E8FF, 8);
-            showWorldCallout(STR_AEGIS_SHATTERED, 0xFF38E8FF, bossPos);
-            spawnFloatingPopup(bossPos[0], bossPos[1] - 229376, STR_POP_SHATTER, 0xFF66F4FF);
         } else if (activeBossId == BOSS_ARCHON) {
             boolean wasPhalanx = (bossPhase == 2 && defenseActive);
             if (wasPhalanx) {
@@ -2774,12 +2758,9 @@ public final class RebornBosses {
             applySignatureStagger(BOSS_SHATTER_STAGGER[3], true);
             spawnDebrisBurst(bossPos[0], bossPos[1], wasPhalanx ? 0xFFFFD25A : 0xFF32F5D0, 8);
             showWorldCallout(wasPhalanx ? STR_PHALANX_BREACHED : STR_MONOLITH_SHATTER, 0xFFFFD25A, bossPos);
-            spawnFloatingPopup(bossPos[0], bossPos[1] - 262144, wasPhalanx ? STR_POP_BREACH : STR_POP_SHATTER, 0xFFFFE478);
         }
 
-        if (applied > 0) {
-            spawnDamagePopup(hitPos[0], hitPos[1] - 98304, applied, 0xFFFFFFFF);
-        }
+        spawnDamagePopup(hitPos[0], hitPos[1] - 98304, applied, 0xFFFFFFFF);
     }
 
     // =========================================================================
@@ -2929,11 +2910,10 @@ public final class RebornBosses {
         if (applied > 0) {
             spawnDamagePopup(bossPos[0], bossPos[1] - 131072, applied, 0xFF66F4FF);
         }
-        spawnFloatingPopup(feedbackSrcX, feedbackSrcY - 131072, STR_POP_DECOY, 0xFF70D8FF);
-        showWorldCallout(STR_DECOY_SHATTERED, 0xFF38E8FF, tempPos);
-        showWorldCallout(STR_TARGET_REVEALED, 0xFFFF3355, bossPos);
 
-        fpDefenseTimer >>= 1; // cut remaining Mirage duration in half!
+        // A broken echo marks the real hull for the whole reticle window,
+        // even if the last echo dissolves before the return swing arrives.
+        fpDefenseTimer >>= 1;
         if (!hasAnyActiveMirage()) {
             // Both decoys shattered -> Mirage collapses & staggers real Nightshade!
             defenseActive = false;
@@ -2966,8 +2946,6 @@ public final class RebornBosses {
         }
         PlatformBridge.triggerHaptic(40);
         applySignatureStagger(BOSS_SHATTER_STAGGER[BOSS_NIGHTSHADE], true);
-        showWorldCallout(STR_MIRAGE_CRASHED, 0xFFE066FF, bossPos);
-        spawnFloatingPopup(bossPos[0], bossPos[1] - 229376, STR_POP_CRASH, 0xFFE888FF);
         CampaignManager.onBossSatelliteCounterHit(BOSS_NIGHTSHADE);
     }
 
@@ -3120,11 +3098,7 @@ public final class RebornBosses {
         }
 
         if (fpTelegraphTimer > 0) {
-            if (activeBossId == BOSS_VALKYRIE
-                    || (activeBossId == BOSS_ARCHON && nextAttackKind == 2)
-                    || (activeBossId == BOSS_NIGHTSHADE && nextAttackKind == 1)) {
-                updateTelegraphAimLine(player);
-            }
+            updateTelegraphAimLine(player);
             fpTelegraphTimer -= dt;
             if (fpTelegraphTimer <= 0) {
                 fpTelegraphTimer = 0;
@@ -3174,13 +3148,39 @@ public final class RebornBosses {
 
     private static void updateTelegraphAimLine(ObjPlayer player) {
         getBossMuzzleWorldPos(muzzlePos);
-        tempDir[0] = player.fpPos[0] - muzzlePos[0];
-        tempDir[1] = player.fpPos[1] - muzzlePos[1];
-        VecMath.norm2d(tempDir, tempDir);
-        int range = 2883584; // 44m
-        int endX = muzzlePos[0] + (int) (((long) tempDir[0] * (long) range) >> 16);
-        int endY = muzzlePos[1] + (int) (((long) tempDir[1] * (long) range) >> 16);
-        BossBridge.raycastBeamEnd(muzzlePos[0], muzzlePos[1], endX, endY, telegraphAimEnd);
+        // A shot commits to the direction the player saw. Reproject from
+        // the moving muzzle, never resample the player's position on release.
+        if (fpTelegraphTimer > AIM_COMMIT_FP) {
+            telegraphDir[0] = player.fpPos[0] - muzzlePos[0];
+            telegraphDir[1] = player.fpPos[1] - muzzlePos[1];
+            if (VecMath.norm2d(telegraphDir, telegraphDir) <= 4096) {
+                telegraphDir[0] = bossFacingRight ? FP_ONE : -FP_ONE;
+                telegraphDir[1] = 0;
+            }
+            sweepClockwise = player.fpVel[0] >= 0;
+        }
+        if (activeBossId == BOSS_ARCHON && nextAttackKind == 2) {
+            // Preview the actual starting edges. In phase two the gap is safe.
+            int aim = beamAimAngle();
+            raycastBeamAngle(muzzlePos, firstBeamAngle(aim), telegraphAimEnd);
+            if (bossPhase == 2) {
+                raycastBeamAngle(muzzlePos, (aim + ARCHON_FORK) & ANGLE_MASK, beamEndPos2);
+            }
+        } else {
+            BossBridge.raycastBeamEnd(muzzlePos[0], muzzlePos[1],
+                    muzzlePos[0] + telegraphDir[0] * 44,
+                    muzzlePos[1] + telegraphDir[1] * 44, telegraphAimEnd);
+        }
+    }
+
+    private static int beamAimAngle() {
+        int angle = FixedPoint.asinLut(telegraphDir[1]);
+        return (telegraphDir[0] < 0 ? ANGLE_180 - angle : angle) & ANGLE_MASK;
+    }
+
+    private static int firstBeamAngle(int aim) {
+        int offset = bossPhase == 2 ? -ARCHON_FORK : (sweepClockwise ? -ARCHON_SWEEP : ARCHON_SWEEP);
+        return (aim + offset) & ANGLE_MASK;
     }
 
     private static void executeBossAttack(ObjPlayer player) {
@@ -3190,13 +3190,12 @@ public final class RebornBosses {
         getBossMuzzleWorldPos(muzzlePos);
         tempPos[0] = muzzlePos[0];
         tempPos[1] = muzzlePos[1];
-        tempDir[0] = player.fpPos[0] - tempPos[0];
-        tempDir[1] = player.fpPos[1] - tempPos[1];
-        VecMath.norm2d(tempDir, tempDir);
+        tempDir[0] = telegraphDir[0];
+        tempDir[1] = telegraphDir[1];
 
         int bossUid = encodeBossUid(activeBossId);
         if (activeBossId == BOSS_ARCHON && nextAttackKind == 2) {
-            startArchonSolarBeam(player);
+            startArchonSolarBeam();
         } else if (nextAttackKind == 0) {
             fireBossMissileVolley(bossUid);
         } else {
@@ -3321,40 +3320,32 @@ public final class RebornBosses {
         BossBridge.spawnEffect(26, 2, tempPos, 85197);
     }
 
-    private static void startArchonSolarBeam(ObjPlayer player) {
+    private static void startArchonSolarBeam() {
         getBossMuzzleWorldPos(muzzlePos);
-        tempDir[0] = player.fpPos[0] - muzzlePos[0];
-        tempDir[1] = player.fpPos[1] - muzzlePos[1];
-        VecMath.norm2d(tempDir, tempDir);
-
-        int aimAngle = FixedPoint.asinLut(tempDir[1]);
-        if (tempDir[0] < 0) {
-            aimAngle = ANGLE_180 - aimAngle;
-        }
-        aimAngle &= ANGLE_MASK;
-
+        int aimAngle = beamAimAngle();
+        fpBeamAngle = firstBeamAngle(aimAngle);
         beamDualMode = (bossPhase == 2); // P2 = Un-cancellable Dual Scissor Solar Beams!
         int dur = (bossPhase == 3) ? ARCHON_BEAM_P3_DURATION : ARCHON_BEAM_DURATION;
         if (beamDualMode) {
             // Two counter-rotating beams starting +/- 34 deg outside player and closing cleanly to +/- 7 deg gap
-            int startSpread = 1580000; // ~34 deg
             int sweepArc = 1250000;    // closes inward ~27 deg (leaving safe dodge corridor!)
-            fpBeamAngle = (aimAngle - startSpread) & ANGLE_MASK;
-            fpBeamAngle2 = (aimAngle + startSpread) & ANGLE_MASK;
+            fpBeamAngle2 = (aimAngle + ARCHON_FORK) & ANGLE_MASK;
             int spd = (int) ((((long) sweepArc) << 16) / (long) dur);
             fpBeamSweepSpeed = spd;
             fpBeamSweepSpeed2 = -spd;
         } else {
-            int halfSweep = 980000;
-            boolean sweepCw = (player.fpVel[0] >= 0);
-            fpBeamAngle = (aimAngle + (sweepCw ? -halfSweep : halfSweep)) & ANGLE_MASK;
-            int totalSweep = halfSweep * 2;
+            int totalSweep = ARCHON_SWEEP * 2;
             fpBeamSweepSpeed = (int) ((((long) totalSweep) << 16) / (long) dur);
-            if (!sweepCw) {
+            if (!sweepClockwise) {
                 fpBeamSweepSpeed = -fpBeamSweepSpeed;
             }
             fpBeamAngle2 = fpBeamAngle;
             fpBeamSweepSpeed2 = 0;
+        }
+        // Paint may precede the first update tick.
+        raycastBeamAngle(muzzlePos, fpBeamAngle, beamEndPos);
+        if (beamDualMode) {
+            raycastBeamAngle(muzzlePos, fpBeamAngle2, beamEndPos2);
         }
         beamActive = true;
         fpBeamTimer = dur;
@@ -3508,6 +3499,104 @@ public final class RebornBosses {
     // PLAYER-ORIGINATED COLLISIONS, SATELLITE SWAT, POISE & DAMAGE PIPELINE
     // =========================================================================
 
+    // A real throw may pass a drone or shard as it reaches the hull. Only a
+    // confirmed overlap during an opening takes priority over that interception.
+    private static boolean canJamWithCargo(GameObj obj, int radius) {
+        if (activeBossId == BOSS_VALKYRIE && fpBayOpenTimer > 0) {
+            // The bay is on the underside, between the two engines.
+            return obj.fpVel[1] < 0 && obj.fpPos[1] >= bossPos[1]
+                    && Math.abs(obj.fpPos[0] - bossPos[0]) <= 163840 + (radius >> 1);
+        }
+        // Every plate conducts while the eye is drawing power.
+        return activeBossId == BOSS_ARCHON && fpTelegraphTimer > 0 && nextAttackKind == 2;
+    }
+
+    private static boolean nightshadeExposed() {
+        return activeBossId == BOSS_NIGHTSHADE && (hasAnyActiveMirage() || fpRevealReticleTimer > 0);
+    }
+
+    // Only physical claw contact can spend a reveal or jam a launch. Keep
+    // module flak on its own cast budget, including overlapping collisions.
+    private static int applyClawContact(int damage, int poise, int cap, int[] pos, boolean jam) {
+        boolean mirage = nightshadeExposed();
+        boolean marked = mirage && fpRevealReticleTimer > 0;
+        if (mirage) {
+            damage = Math.max(damage, marked ? 64 : BOSS_SAT_COUNTER_DMG[BOSS_NIGHTSHADE]);
+            poise = BOSS_SAT_COUNTER_POISE[BOSS_NIGHTSHADE];
+            cap = Math.max(cap, damage);
+        } else if (jam) {
+            damage = Math.max(damage, activeBossId == BOSS_VALKYRIE ? 46 : 84);
+            poise = BOSS_SAT_COUNTER_POISE[activeBossId];
+            // Consume BEFORE damage. Crossing a phase threshold can open a
+            // fresh bay or raise a new barrier which this hit must not clear.
+            fpAttackTimer = 0;
+            fpTelegraphTimer = 0;
+            if (activeBossId == BOSS_ARCHON) {
+                attackIndex++; // interrupted beam is spent
+                fpDefenseTimer = 0;
+            } else {
+                fpBayOpenTimer = 0;
+                fpBayFlareTimer = 0;
+                fpBayCloseTimer = VALK_BAY_CLOSE_DUR_FP;
+            }
+            defenseActive = false;
+        }
+        boolean counter = jam || mirage;
+        int applied = applyBossDamageInternal(damage, false, counter, false, counter, -1, cap, poise, pos);
+        if (counter && applied > 0 && !bossDying) {
+            if (mirage) {
+                shatterAllMiragesFromRealHit(pos);
+            } else {
+                applySignatureStagger(BOSS_SHATTER_STAGGER[activeBossId], true);
+                triggerHitStop(HITSTOP_DEFAULT_FP);
+                triggerShockwave(BOSS_BAR_COLORS[activeBossId]);
+                CampaignManager.onBossSatelliteCounterHit(activeBossId);
+            }
+            spawnDamagePopup(pos[0], pos[1] - 98304, applied, 0xFFFFFFFF);
+        }
+        return applied;
+    }
+
+    // Both drawing and collision use the same wing / roof sockets.
+    private static void getRelayAnchor(int slot) {
+        int dx = BOSS_WORLD_W[BOSS_ICARUS] * 38 / 100;
+        tetherAnchor[0] = bossPos[0] + (slot == 0 ? -dx : (slot == 1 ? dx : 0));
+        tetherAnchor[1] = bossPos[1] - (slot == 2 ? BOSS_WORLD_H[BOSS_ICARUS] * 34 / 100 : 0);
+    }
+
+    private static boolean cutRelayCable(int[] claw) {
+        for (int i = 0; i < MAX_SATS; i++) {
+            if (satState[i] != SAT_ORBIT) {
+                continue;
+            }
+            getRelayAnchor(i);
+            if (!isPointNearSegment(claw[0], claw[1], tetherAnchor[0], tetherAnchor[1],
+                    satX[i], satY[i], 98304)) {
+                continue;
+            }
+            satState[i] = SAT_DEAD;
+            fpTetherSnapFxTimer = 16384;
+            snapSrcX = tetherAnchor[0];
+            snapSrcY = tetherAnchor[1];
+            snapDstX = satX[i];
+            snapDstY = satY[i];
+            BossBridge.spawnEffect(37, 3, claw, FP_ONE);
+            PlatformBridge.triggerHaptic(22);
+            SoundBank.sfxPlay(60, false, 85, 0);
+            defenseActive = countLiveOrbitSatellites() > 0;
+            if (!defenseActive) {
+                fpShieldRebuildTimer = 0;
+                fpTelegraphTimer = 0;
+                fpAttackTimer = 0;
+                applySignatureStagger(98304, true);
+                CampaignManager.onBossSatelliteCounterHit(BOSS_ICARUS);
+            }
+            RebornShipSystems.onClawMasteryAction(1);
+            return true;
+        }
+        return false;
+    }
+
     private static void checkBossCollisions(ObjPlayer player) {
         if (!isBossVisibleOnScreen()) {
             return;
@@ -3527,15 +3616,8 @@ public final class RebornBosses {
                     int baseDmg = isHeavy ? 18 : (grabbed.fpMass >= 32768 ? 12 : 8);
                     int dmg = scaleByFP(baseDmg, clawMultFP);
                     int poiseAdd = isHeavy ? 28 : 14;
-                    boolean hitMirageReal = (activeBossId == BOSS_NIGHTSHADE && hasAnyActiveMirage());
-                    int mirageDmg = dmg > BOSS_SAT_COUNTER_DMG[BOSS_NIGHTSHADE] ? dmg : BOSS_SAT_COUNTER_DMG[BOSS_NIGHTSHADE];
-                    int applied = applyBossDamageInternal(
-                            hitMirageReal ? mirageDmg : dmg,
-                            false, hitMirageReal, false, hitMirageReal, -1, 120, hitMirageReal ? 85 : poiseAdd, grabbed.fpPos);
+                    int applied = applyClawContact(dmg, poiseAdd, 120, grabbed.fpPos, false);
                     if (applied > 0) {
-                        if (hitMirageReal) {
-                            shatterAllMiragesFromRealHit(grabbed.fpPos);
-                        }
                         allowClawBonusBypassIFrames = true;
                         try {
                             RebornShipSystems.onBossClawHit(grabbed.fpPos, applied, false);
@@ -3575,12 +3657,13 @@ public final class RebornBosses {
                 fpBumpCooldown = 45875;
             }
 
-            // Empty High-Speed Claw Lash (>20 m/s, 0.55s CD)
+            // Empty claw lash (>20 m/s, 0.55s CD). An aimed swing can sever a relay.
             if (grabbed == null
                     && (player.chainState == 1 || player.chainState == 2)
                     && fpEmptyLashCooldown <= 0
                     && !GameObj.isVectorLengthInRange(player.fpVelClaw, 1310720)) {
-                if (activeBossId == BOSS_NIGHTSHADE && checkClawLashOnMirages(player.fpPosClaw)) {
+                if ((activeBossId == BOSS_ICARUS && cutRelayCable(player.fpPosClaw))
+                        || (activeBossId == BOSS_NIGHTSHADE && checkClawLashOnMirages(player.fpPosClaw))) {
                     fpEmptyLashCooldown = 36045;
                 } else if (isCircleIntersectingBossEllipse(player.fpPosClaw, 131072)) {
                     int lashDmg = RebornShipSystems.getEmptyClawLashBossDamage();
@@ -3589,14 +3672,8 @@ public final class RebornBosses {
                     } else if (lashDmg > 14) {
                         lashDmg = 14;
                     }
-                    boolean hitMirageReal = (activeBossId == BOSS_NIGHTSHADE && hasAnyActiveMirage());
-                    int applied = applyBossDamageInternal(
-                            hitMirageReal ? 24 : lashDmg,
-                            false, hitMirageReal, false, hitMirageReal, -1, 28, hitMirageReal ? 65 : 10, player.fpPosClaw);
+                    int applied = applyClawContact(lashDmg, 10, 28, player.fpPosClaw, false);
                     if (applied > 0) {
-                        if (hitMirageReal) {
-                            shatterAllMiragesFromRealHit(player.fpPosClaw);
-                        }
                         allowClawBonusBypassIFrames = true;
                         try {
                             RebornShipSystems.onBossClawHit(player.fpPosClaw, applied, false);
@@ -3662,13 +3739,14 @@ public final class RebornBosses {
                 }
                 int objR = getApproxObjRadius(obj);
 
-                // First check Archon P2 Phalanx Shard Ricochet & Satellite Swat / Nightshade Decoys!
-                if (checkVehicleHitOnSatellitesOrMirages(obj, objR, true)) {
+                boolean hullContact = isCircleIntersectingBossEllipse(obj.fpPos, objR);
+                boolean jam = hullContact && !thrownFromModule[slot] && canJamWithCargo(obj, objR);
+                if (!jam && checkVehicleHitOnSatellitesOrMirages(obj, objR, true)) {
                     consumeThrownObjSlot(slot);
                     continue;
                 }
 
-                if (!isCircleIntersectingBossEllipse(obj.fpPos, objR)) {
+                if (!hullContact) {
                     continue;
                 }
                 boolean isFromModule = thrownFromModule[slot];
@@ -3695,13 +3773,8 @@ public final class RebornBosses {
                         shatterAllMiragesFromRealHit(obj.fpPos);
                     }
                 } else {
-                    applied = applyBossDamageInternal(
-                            hitMirageReal ? mirageDmg : finalDmg,
-                            false, hitMirageReal, false, hitMirageReal, -1, 140, hitMirageReal ? 85 : poiseAdd, obj.fpPos);
+                    applied = applyClawContact(finalDmg, poiseAdd, 140, obj.fpPos, jam);
                     if (applied > 0) {
-                        if (hitMirageReal) {
-                            shatterAllMiragesFromRealHit(obj.fpPos);
-                        }
                         allowClawBonusBypassIFrames = true;
                         try {
                             RebornShipSystems.onBossClawHit(obj.fpPos, applied, isHeavy);
@@ -3779,7 +3852,6 @@ public final class RebornBosses {
                 }
                 if (fpShieldMsgCooldown <= 0) {
                     showWorldCallout(STR_PHALANX_BLOCKED, 0xFFFFD25A, tempPos);
-                    spawnFloatingPopup(tempPos[0], tempPos[1] - 98304, STR_POP_BLOCKED, 0xFFFFD25A);
                     fpShieldMsgCooldown = 45875;
                 }
                 return true;
@@ -3853,7 +3925,6 @@ public final class RebornBosses {
                 }
                 if (fpShieldMsgCooldown <= 0) {
                     showWorldCallout(STR_SHIELDED, 0xFF66E0FF, bossPos);
-                    spawnFloatingPopup(bossPos[0], bossPos[1] - 131072, STR_POP_BLOCKED, 0xFF66E0FF);
                     fpShieldMsgCooldown = 52428;
                 }
                 return DMG_RESULT_SHIELD_BLOCKED;
@@ -4009,13 +4080,11 @@ public final class RebornBosses {
         BossBridge.spawnEffect(37, 4, bossPos, 114688);
         BossBridge.spawnEffect(38, 2, bossPos, 114688);
         SoundBank.sfxPlay(35, false, 95, 0);
-        showWorldCallout(STR_STAGGER_BREAK, 0xFFFFE066, bossPos);
-        spawnFloatingPopup(bossPos[0], bossPos[1] - 229376, STR_POP_STAGGER, 0xFFFFE066);
     }
 
     private static void applySignatureStagger(int fpBaseDuration, boolean enableVuln) {
         // Signature satellite counters honor Hyper-Armor against infinite stun-lock!
-        if (fpHyperArmorTimer > 0) {
+        if (fpHyperArmorTimer > 0 || bossDying) {
             return;
         }
         applyStagger(fpBaseDuration, enableVuln);
@@ -4311,7 +4380,7 @@ public final class RebornBosses {
             paintThrusterPlumes(g, sx, sy, drawW, drawH);
         }
 
-        // [Z2] Active Gap-Free 3-Layer Solid Solar Beams OR Upgraded Concentric Telegraph
+        // [Z2] Terrain-clipped beams or committed attack direction.
         if (activeBossId == BOSS_ARCHON && beamActive) {
             paintArchonBeams(g);
         } else if (fpTelegraphTimer > 0 && !bossDying) {
@@ -4485,7 +4554,7 @@ public final class RebornBosses {
 
         // [Z4] Orbiting / Grabbed / Thrown Satellites + Crackling Plasma Tethers + Grabbable Corner Brackets
         if (!bossDying && activeBossId != BOSS_NIGHTSHADE) {
-            paintSatellitesAndTethers(g, sx, sy, drawW, drawH);
+            paintSatellitesAndTethers(g);
         }
 
         // [Z5] Progressive Hull Damage Arcs + Glitching Shield / Aura Rings + Expanding Double-Ring Shockwaves + Shatter Debris
@@ -5006,47 +5075,7 @@ public final class RebornBosses {
         int aimCos = FixedPoint.sinLut((aimAng + ANGLE_90) & ANGLE_MASK);
         int aimSin = FixedPoint.sinLut(aimAng);
 
-        // 1. Sweeping Red Target Laser from Valkyrie's 3D chin barrel during Attack Telegraphs!
-        if (fpTelegraphTimer > 0) {
-            int denom = fpTelegraphMax > 0 ? fpTelegraphMax : 55706;
-            int progFP = FP_ONE - (int) ((((long) fpTelegraphTimer) << 16) / (long) denom);
-            if (progFP < 0) {
-                progFP = 0;
-            } else if (progFP > FP_ONE) {
-                progFP = FP_ONE;
-            }
-            int sweepAmp = ((FP_ONE - progFP) * 420000) >> 16;
-            int sweepOff = (int) (((long) FixedPoint.sinLut((vfxClockMs * 32000) & ANGLE_MASK) * (long) sweepAmp) >> 16);
-            int laserAng = (aimAng + sweepOff) & ANGLE_MASK;
-            int lCos = FixedPoint.sinLut((laserAng + ANGLE_90) & ANGLE_MASK);
-            int lSin = FixedPoint.sinLut(laserAng);
-            int laserLen = drawW * 3;
-            if (laserLen < 160) {
-                laserLen = 160;
-            }
-            int lex = muzX + ((lCos * laserLen) >> 16);
-            int ley = muzY + ((lSin * laserLen) >> 16);
-            if (safeWorldToScreenPos(tempScreen3, telegraphAimEnd)) {
-                int tdx = tempScreen3[0] - muzX;
-                int tdy = tempScreen3[1] - muzY;
-                int tLen = (int) Math.sqrt((double) (tdx * tdx + tdy * tdy));
-                if (tLen > 24 && tLen < laserLen) {
-                    lex = muzX + ((lCos * tLen) >> 16);
-                    ley = muzY + ((lSin * tLen) >> 16);
-                }
-            }
-            boolean urgentStrobe = (fpTelegraphTimer < 16384 && ((vfxClockMs / 45) & 1) == 0);
-            GfxBridge.syncBlendMode(g, RebornGfx.BLEND_ADDITIVE);
-            g.setColor(0x66FF2233);
-            g.drawLine(muzX - 1, muzY - 1, lex - 1, ley - 1);
-            g.drawLine(muzX + 1, muzY + 1, lex + 1, ley + 1);
-            g.setColor(urgentStrobe ? 0xFFFFFFFF : 0xEEFF3344);
-            g.drawLine(muzX, muzY, lex, ley);
-            int retR = 3 + (((FP_ONE - progFP) * 5) >> 16);
-            RebornUiPanel.drawDiamond(g, lex, ley, retR, retR, urgentStrobe ? 0xFFFFFFFF : 0xEEFF3344);
-            GfxBridge.syncBlendMode(g, RebornGfx.BLEND_NORMAL);
-        }
-
+        // Firing line is shared with the other hulls in paintTelegraphVisuals.
         // 2. Blazing Additive Muzzle Flare right at 3D chin barrel tip on fire!
         if (fpValkMuzzleFlashTimer > 0) {
             int fProg = (int) ((((long) fpValkMuzzleFlashTimer) << 16) / 11796L);
@@ -5125,7 +5154,7 @@ public final class RebornBosses {
         }
     }
 
-    private static void paintSatellitesAndTethers(fgolGraphics g, int bossSx, int bossSy, int drawW, int drawH) {
+    private static void paintSatellitesAndTethers(fgolGraphics g) {
         String satKey = BOSS_SAT_ASSET_KEYS[activeBossId];
         if (satKey == null || satKey.length() == 0) {
             return;
@@ -5137,10 +5166,8 @@ public final class RebornBosses {
         int halfSat = satPx >> 1;
         ObjPlayer player = GameLogic.player;
 
-        // 1. Crackling Plasma Tethers (Icarus -> Relay Pods; Archon P2 Phalanx Shard <-> Adjacent Shard)
+        // Relay cables and Archon shard links.
         if (activeBossId == BOSS_ICARUS) {
-            int sideDx = (drawW * 38) / 100;
-            int topDy = -(drawH * 34) / 100;
             for (int i = 0; i < MAX_SATS; i++) {
                 if (satState[i] != SAT_ORBIT) {
                     continue;
@@ -5150,9 +5177,12 @@ public final class RebornBosses {
                 if (!safeWorldToScreenPos(tempScreen2, tempPos2)) {
                     continue;
                 }
-                int pIdx = i % 3;
-                int px = bossSx + ((pIdx == 0) ? -sideDx : ((pIdx == 1) ? sideDx : 0));
-                int py = bossSy + ((pIdx == 2) ? topDy : 0);
+                getRelayAnchor(i);
+                if (!safeWorldToScreenPos(tempScreen3, tetherAnchor)) {
+                    continue;
+                }
+                int px = tempScreen3[0];
+                int py = tempScreen3[1];
                 int seed = (vfxClockMs / 45) ^ (i * 7919);
                 RebornUiPanel.drawPlasmaTether(g, px, py, tempScreen2[0], tempScreen2[1], seed, 0x9938E8FF, 0xEEFFFFFF, 6, 5);
                 GfxBridge.syncBlendMode(g, RebornGfx.BLEND_ADDITIVE);
@@ -5403,48 +5433,38 @@ public final class RebornBosses {
         int fx = tempScreen2[0];
         int fy = tempScreen2[1];
 
-        // 3-Layer Directional Danger Laser for Archon Solar Beam or Nightshade Rail-Lance
-        if ((activeBossId == BOSS_ARCHON && nextAttackKind == 2)
-                || (activeBossId == BOSS_NIGHTSHADE && nextAttackKind == 1)) {
-            if (safeWorldToScreenPos(tempScreen2, telegraphAimEnd)) {
-                int tx = tempScreen2[0];
-                int ty = tempScreen2[1];
-                int railCol = (activeBossId == BOSS_ARCHON) ? 0x77FF3344 : 0x77DD44FF;
-                boolean urgentStrobe = fpTelegraphTimer < 16384 && ((vfxClockMs / 40) & 1) == 0;
-                g.setColor(railCol);
-                g.drawLine(fx - 1, fy - 1, tx - 1, ty - 1);
-                g.drawLine(fx + 1, fy + 1, tx + 1, ty + 1);
-                g.setColor(urgentStrobe ? 0xFFFFFFFF : 0xEEFF4455);
-                g.drawLine(fx, fy, tx, ty);
-                // Rotated diamond lock reticle at beam endpoint
-                g.setColor(0xEEFF4444);
-                g.drawLine(tx, ty - 5, tx + 5, ty);
-                g.drawLine(tx + 5, ty, tx, ty + 5);
-                g.drawLine(tx, ty + 5, tx - 5, ty);
-                g.drawLine(tx - 5, ty, tx, ty - 5);
-            }
+        boolean committed = fpTelegraphTimer <= AIM_COMMIT_FP;
+        int lineColor = committed ? 0xEEFFF5D0 : 0xBDFF6150;
+        paintAttackLine(g, fx, fy, telegraphAimEnd, lineColor);
+        if (activeBossId == BOSS_ARCHON && nextAttackKind == 2 && bossPhase == 2) {
+            paintAttackLine(g, fx, fy, beamEndPos2, lineColor);
         }
 
-        // 2 Counter-Rotating Concentric Contracting Rings + Nested Diamond Charge Core
+        // A single shrinking ring gives the release timing without strobing.
         int maxR = (drawW >> 2) + worldMetersToScreenPx(81920);
         int minR = worldMetersToScreenPx(32768);
         if (minR < 3) {
             minR = 3;
         }
         int curR = maxR - (int) (((long) (maxR - minR) * (long) progFP) >> 16);
-        int innerR = (curR * 62) / 100;
         int flareCol = (activeBossId == BOSS_ARCHON && nextAttackKind == 2) ? 0xEEFF4433 : BOSS_BORDER_COLORS[activeBossId];
 
         GfxBridge.syncBlendMode(g, RebornGfx.BLEND_ADDITIVE);
         g.setColor(flareCol);
         drawEllipticalRing(g, fx, fy, curR, curR, fpAuraRot, 12);
-        g.setColor(0xCCFFF4CC);
-        drawEllipticalRing(g, fx, fy, innerR, innerR, (-fpAuraRot) & ANGLE_MASK, 8);
 
         int coreR = minR + ((progFP * worldMetersToScreenPx(49152)) >> 16);
         RebornUiPanel.drawDiamond(g, fx, fy, coreR, coreR, (0x88 << 24) | (flareCol & 0x00FFFFFF));
         RebornUiPanel.drawDiamond(g, fx, fy, (coreR >> 1) + 1, (coreR >> 1) + 1, 0xFFFFFFFF);
         GfxBridge.syncBlendMode(g, RebornGfx.BLEND_NORMAL);
+    }
+
+    private static void paintAttackLine(fgolGraphics g, int x, int y, int[] end, int color) {
+        if (safeWorldToScreenPos(tempScreen2, end)) {
+            g.setColor(color);
+            g.drawLine(x, y, tempScreen2[0], tempScreen2[1]);
+            RebornUiPanel.drawDiamond(g, tempScreen2[0], tempScreen2[1], 3, 3, color);
+        }
     }
 
     private static void paintArchonBeams(fgolGraphics g) {
@@ -5560,7 +5580,7 @@ public final class RebornBosses {
             return;
         }
 
-        String title = getActiveHudTitle();
+        String title = getDuelCue();
         int barCol = (fpHitFlash > 0) ? 0xFFFFFFFF : BOSS_BAR_COLORS[activeBossId];
         int borderCol = BOSS_BORDER_COLORS[activeBossId];
         int titleCol = BOSS_TITLE_COLORS[activeBossId];
@@ -5606,14 +5626,7 @@ public final class RebornBosses {
         }
         font.fpScale = savedScale;
 
-        // Glossy chamfered RebornUiPanel frame (pulses smoothly when boss < 30% HP)
-        int hpPct = bossMaxHp > 0 ? (bossHp * 100) / bossMaxHp : 100;
-        int panelAccent = borderCol;
-        if (hpPct <= 30 && !bossDying) {
-            int pulseA = (((FixedPoint.sinLut(fpHudPulsePhase) + FP_ONE) * 80) >> 17) + 170;
-            panelAccent = (pulseA << 24) | (borderCol & 0x00FFFFFF);
-        }
-        RebornUiPanel.drawArcadePanel(g, boxX, boxY, boxW, boxH, 3, panelAccent, 240, false);
+        CampaignHud.drawReceiver(g, boxX, boxY, boxW, boxH, borderCol, 255);
 
         int innerX = boxX + padX;
         int titleY = boxY + 4;
@@ -5622,7 +5635,16 @@ public final class RebornBosses {
 
         int fillPx = (int) (((long) getActiveBossHpRatioFP() * (long) barW) >> 16);
         int trailPx = (int) (((long) fpTrailRatio * (long) barW) >> 16);
-        RebornUiPanel.drawGlossyBar(g, innerX, barY, barW, barH, fillPx, trailPx, barCol, 0xDDFFCC66, 255);
+        g.setColor(0xFF090E13);
+        g.fillRect(innerX, barY, barW, barH);
+        if (trailPx > fillPx) {
+            g.setColor(0xDDFFCC66);
+            g.fillRect(innerX + fillPx, barY, trailPx - fillPx, barH);
+        }
+        if (fillPx > 0) {
+            g.setColor(barCol);
+            g.fillRect(innerX, barY, fillPx, barH);
+        }
 
         // Diamond phase threshold pips on HP bar
         if (activeBossId == BOSS_ARCHON) {
@@ -5660,7 +5682,7 @@ public final class RebornBosses {
         int titleRenderCol = (defenseActive && !bossDying && activeBossId == BOSS_ICARUS) ? titleCol : RebornUiPanel.HUD_TEXT_WHITE;
         RebornUiPanel.drawShadowedText(g, font, title, titleX, titleY, hudClip, useScale, titleRenderCol);
 
-        // Offscreen Glossy RebornUiPanel Edge Badge with Pointing Arrow Chevron (0px overlap + 32-bit wrap guard!)
+        // Offscreen direction badge and name.
         if (!bossDying && bossHp > 0) {
             boolean showBadge = false;
             boolean isLeft = false;
@@ -5710,7 +5732,7 @@ public final class RebornBosses {
                 int edgeCol = (pulseAlpha << 24) | 0x00F4F8FF;
                 int panelTop = ey - 4;
 
-                RebornUiPanel.drawArcadePanel(g, pillX, panelTop, pillW, pillH, 2, borderCol, 225, false);
+                CampaignHud.drawReceiver(g, pillX, panelTop, pillW, pillH, borderCol, 225);
                 int arrowCx = isLeft ? (pillX + 6) : (pillX + pillW - 6);
                 int arrowCy = panelTop + (pillH >> 1);
                 RebornUiPanel.drawArrowTri(g, arrowCx, arrowCy, 3, isLeft ? 0 : 1, edgeCol);
@@ -5722,63 +5744,61 @@ public final class RebornBosses {
         RebornGfx.resetGraphicsState(g);
     }
 
-    public static String getActiveHudTitle() {
-        int r = activeApexRank < 0 ? 0 : (activeApexRank > 5 ? 5 : activeApexRank);
-        switch (activeBossId) {
-            case BOSS_VALKYRIE:
-                if (fpStaggerTimer > 0 && !bossDying) {
-                    return STR_HUD_VALK_STAGGER;
+    private static String getDuelCue() {
+        if (!bossDying) {
+            if (activeBossId == BOSS_NIGHTSHADE && fpRevealReticleTimer > 0) {
+                return "HIT THE RED DIAMOND";
+            }
+            for (int i = 0; i < MAX_SATS; i++) {
+                if (satState[i] == SAT_GRABBED) {
+                    return satTimer[i] <= FP_ONE ? "RELEASE NOW" : "THROW IT BACK";
                 }
-                if (bossPhase >= 2) {
-                    return STR_HUD_VALK_P2;
-                }
-                if (r > 0) {
-                    return APEX_BASE_TITLES[0][r];
-                }
-                return activeIsRematch ? REMATCH_BASE_TITLES[0] : BOSS_NAMES[0];
-            case BOSS_ICARUS:
-                if (fpStaggerTimer > 0 && !bossDying) {
-                    return STR_HUD_ICARUS_BROKEN;
-                }
-                int pods = countLiveOrbitSatellites();
-                if (pods >= 3) {
-                    return STR_HUD_ICARUS_P2_3;
-                }
-                if (pods == 2) {
-                    return STR_HUD_ICARUS_P1_2;
-                }
-                if (pods == 1) {
-                    return STR_HUD_ICARUS_P1_1;
-                }
-                if (r > 0) {
-                    return APEX_BASE_TITLES[1][r];
-                }
-                return activeIsRematch ? REMATCH_BASE_TITLES[1] : APEX_BASE_TITLES[1][0];
-            case BOSS_NIGHTSHADE:
-                if (fpStaggerTimer > 0 && !bossDying) {
-                    return STR_HUD_NIGHT_EXPOSED;
-                }
-                if (hasAnyActiveMirage() && !bossDying) {
-                    return STR_HUD_NIGHT_MIRAGE;
-                }
-                if (r > 0) {
-                    return APEX_BASE_TITLES[2][r];
-                }
-                return activeIsRematch ? REMATCH_BASE_TITLES[2] : APEX_BASE_TITLES[2][0];
-            case BOSS_ARCHON:
-                if (bossPhase >= 3) {
-                    return STR_HUD_ARCHON_P3;
-                }
-                if (bossPhase == 2) {
-                    return STR_HUD_ARCHON_P2;
-                }
-                if (r > 0) {
-                    return APEX_BASE_TITLES[3][r];
-                }
-                return activeIsRematch ? REMATCH_BASE_TITLES[3] : STR_HUD_ARCHON_P1;
-            default:
-                return "";
+            }
+            if (fpStaggerTimer > 0 && staggerVulnBoost && !defenseActive) {
+                return "EXPOSED - STRIKE";
+            }
+            switch (activeBossId) {
+                case BOSS_VALKYRIE:
+                    if (fpBayOpenTimer > 0) {
+                        return "THROW UP INTO BAY";
+                    }
+                    if (defenseActive) {
+                        return "VALKYRIE - GRAB DRONE";
+                    }
+                    break;
+                case BOSS_ICARUS:
+                    if (defenseActive) {
+                        return countLiveOrbitSatellites() > 1 ? "ICARUS - WHIP CABLES" : "WHIP LAST CABLE";
+                    }
+                    break;
+                case BOSS_NIGHTSHADE:
+                    if (hasAnyActiveMirage()) {
+                        return "HIT A DECOY TO MARK";
+                    }
+                    break;
+                case BOSS_ARCHON:
+                    if (fpTelegraphTimer > 0 && nextAttackKind == 2) {
+                        return "THROW TO STOP BEAM";
+                    }
+                    if (defenseActive || hasAnyDiveOrMineSat()) {
+                        return "ARCHON - GRAB SHARD";
+                    }
+                    break;
+            }
         }
+        return getActiveHudTitle();
+    }
+
+    /** The name is stable for callers, even while a timed cue replaces it in flight. */
+    public static String getActiveHudTitle() {
+        if (activeBossId < 0 || activeBossId >= BOSS_COUNT) {
+            return "";
+        }
+        int r = Math.min(5, activeApexRank);
+        if (r > 0) {
+            return APEX_BASE_TITLES[activeBossId][r];
+        }
+        return activeIsRematch ? REMATCH_BASE_TITLES[activeBossId] : BOSS_NAMES[activeBossId];
     }
 
     // =========================================================================

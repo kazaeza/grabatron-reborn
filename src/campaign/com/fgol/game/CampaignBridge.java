@@ -890,7 +890,8 @@ public final class CampaignBridge {
 
         // Feed kill/abduct/destroy events into 22-stage tactical progression & RebornOps (§2..§6)
         if (actionType == 0 || actionType == 1 || actionType == 3) {
-            CampaignManager.onStageWorldAction(actionType, tileX, tileY, actionObj.uid);
+            CampaignManager.onStageWorldAction(actionType, tileX, tileY, actionObj.uid,
+                    actionObj.objType, actionObj.objClass);
             try {
                 RebornOps.onWorldAction(actionType, actionObj.objType, actionObj.objClass,
                         actionObj.subType, tileX, tileY, actionObj.uid);
@@ -1134,12 +1135,20 @@ public final class CampaignBridge {
      * spawned Power Plant structures have been destroyed (drops stale numTimesAttempted <= 0 gate!).
      */
     public static boolean isPowerPlantClearedInWorld() {
+        return missionSiteCleared(13);
+    }
+
+    public static boolean isRadarClearedInWorld() {
+        return missionSiteCleared(29);
+    }
+
+    private static boolean missionSiteCleared(int missionId) {
         try {
             MissionManager mm = MissionManager.get();
             if (mm == null) {
                 return false;
             }
-            Mission m = mm.getMissionByEnum(13);
+            Mission m = mm.getMissionByEnum(missionId);
             if (m == null) {
                 return false;
             }

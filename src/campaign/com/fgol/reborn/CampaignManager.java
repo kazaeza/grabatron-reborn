@@ -4,6 +4,8 @@ import com.fgol.game.CampaignBridge;
 import com.fgol.game.FrontEnd;
 import com.fgol.game.GameApp;
 import com.fgol.game.GameLogic;
+import com.fgol.game.GameObj;
+import com.fgol.game.ObjPlayer;
 import com.fgol.game.GameScreen;
 import com.fgol.game.PlatformBridge;
 import com.fgol.game.ShipBridge;
@@ -186,49 +188,46 @@ public final class CampaignManager {
     };
 
     public static final int[] STAGE_GOALS = {
-        8, 4, 1,           // 1A: 8 pasture targets, 1B: 4 west outpost, 1C: Power Plant clear
-        3, 10, 6, 1,       // 2A: breach B2 + 3 gatehouse (§7.1), 2B: 10 canyon, 2C: 6 relay/AA, 2D: Valkyrie
-        4, 12, 1, 1,       // 3A: breach B3 + 4 gatehouse (§7.1), 3B: 12 boom town, 3C: Radar, 3D: Icarus
-        4, 10, 8, 1,       // 4A: breach B4 + 4 gatehouse (§7.1), 4B: 10 armor, 4C: 8 hangar, 4D: Nightshade
-        10, 8, 5, 1,       // 5A: 10 shaft defenders, 5B: 8 vault coils/targets, 5C: 5 kin, 5D: Pres. Hale
-        6, 3, 1,           // 6A: 6 blockade targets, 6B: 3 sky beacons, 6C: Archon-Zero
-        4                  // Mastery: 4 Apex Rivals per rank
+        1, 1, 1, 1, 8, 1, 1, 6, 1, 1, 1, 1, 1, 2, 1, 1, 1, 5, 1, 1, 3, 1, 4
     };
 
     public static final int[] STAGE_TARGET_TILE_X = {
-        260, 92, 25,
-        465, 560, 640, 560,
-        740, 765, 835, 835,
-        935, 1030, 1060, 960,
-        1005, 1030, 1060, 1045,
-        980, 960, 960,
-        -1
+        260, 82, 25, 478, 535, 560, 560, 754, 795, 835, 835,
+        935, 950, 980, 960, 1000, 1000, 1060, 1045, 1020, 940, 1020, -1
     };
 
     public static final String[] STAGE_NAMES = {
-        "PASTURE RECON",
-        "WEST HV BREACH",
-        "GRID BLACKOUT",
-        "CANYON GATE",
-        "CANYON AMBUSH",
-        "RELAY PURGE",
-        "HIVE-CARRIER DUEL",
-        "BOOM TOWN GATE",
-        "NEON BLACKOUT",
-        "RADAR ASSAULT",
-        "ICARUS DUEL",
-        "AREA 51 GATE",
-        "ARMOR SMASH",
-        "HANGAR SIEGE",
-        "NIGHTSHADE DUEL",
-        "SHAFT SIEGE",
-        "UNSEAL VAULT",
-        "VANGUARD RESCUE",
-        "HALE EXTRACTION",
-        "ASCENT UNDER FIRE",
-        "SKY BEACONS",
-        "ARCHON CLIMAX",
-        "SOVEREIGN APEX"
+        "BEAM UP A SAMPLE", "HURL WEST PAST FENCE", "WRECK POWER PLANT",
+        "GRAB CANYON CARGO", "TOW ONE LOAD", "THROW THE LURE", "HUNT VALKYRIE",
+        "FLY LOW", "FLING UP OR HIT AIRCRAFT", "BREAK RADAR DISH", "FACE ICARUS",
+        "LOWER EMPTY CLAW", "TAKE TANK OR SLAM DOWN", "DROP DECOYS SLOWLY", "FIND NIGHTSHADE",
+        "DROP LOAD AT SHAFT", "DIVE BELOW SEAL", "BEAM UP SCOUTS", "BEAM UP HALE",
+        "SURFACE AND LOWER CLAW", "LOWER EMPTY CLAW", "MEET ARCHON", "SOVEREIGN APEX"
+    };
+
+    private static final String[] FIELD_GUIDE = {
+        "BEAM UP A LIVING SAMPLE IN THE PASTURES",
+        "WEST OF THE FENCE, FLING CARGO LEFT",
+        "BREAK THE PLANT TO CUT POWER TO THE WALL",
+        "PICK UP A CAR OR PROP IN THE CANYON",
+        "CARRY ONE LOAD 128M WITHOUT LETTING GO",
+        "THROW FAST AT THE CANYON MARKER",
+        "MEET VALKYRIE IN OPEN CANYON SKY",
+        "SKIM 96M WITHIN 64M OF THE GROUND",
+        "FLING CARGO UP OR DESTROY AN AIRCRAFT",
+        "DESTROY THE RADAR DISH EAST OF TOWN",
+        "MEET ICARUS ABOVE THE RADAR RIDGE",
+        "LOWER AN EMPTY CLAW OVER THE AIRFIELD",
+        "GRAB A TANK OR HURL A LOAD DOWN HARD",
+        "TOW 32M. DROP A NEW LOAD SLOWLY AT EACH",
+        "DRAW NIGHTSHADE INTO THE OPEN SKY",
+        "DROP CARGO OVER EITHER SHAFT MOUTH",
+        "DESCEND THE SHAFT PAST THE VAULT SEAL",
+        "BEAM FIVE SCOUTS OUT OF THE DEEP VAULT",
+        "FIND HALE AT THE REACTOR AND BEAM HIM UP",
+        "SURFACE AND LOWER AN EMPTY CLAW",
+        "HOLD EMPTY CLAW DOWN AT EACH BEACON",
+        "MEET ARCHON IN THE OPEN SKY"
     };
 
     private static final String[] APEX_RANK_CODES = {
@@ -255,17 +254,12 @@ public final class CampaignManager {
     public static final int TILE_HALE_REACTOR = 1045;      // Pres. Hale underground reactor (1045, 33)
     public static final int WORLD_TILES_APPROX = 1149;
 
-    // v5 Side-Op: SIGNAL BREAKER (Radio Dale 51.9 FM @ Nevada Pastures tx=231)
-    public static final int SIDE_BIT_SHACK_WRECKED = 1;
-    public static final int SIDE_BIT_DALE_ABDUCTED = 2;
-    public static final int SIDE_BIT_QUEST_COMPLETE = 4;
-    public static final int SIDE_BIT_DALE_DISCOVERED = 8;
-
-    private static final String SIDE_DOSSIER_UNDISCOVERED = "SIDE OP: 51.9 FM SIGNAL AT PASTURES E.";
-    private static final String SIDE_DOSSIER_BOTH_NEEDED = "SIGNAL BREAKER: WRECK SHACK + ABDUCT DALE";
-    private static final String SIDE_DOSSIER_NEED_DALE = "SIGNAL BREAKER: POP TINFOIL + ABDUCT DALE";
-    private static final String SIDE_DOSSIER_NEED_SHACK = "SIGNAL BREAKER: WRECK RADIO SHACK (TX 231)";
-    private static final String SIDE_DOSSIER_COMPLETE = "PIRATE JAMMER ACTIVE (-18% AA / +10% CR)";
+    // Dead Air: v9 saves retain their old perk. Bit 16 records the alternative live mast.
+    public static final int SIDE_BIT_SHACK_WRECKED = RadioRelay.WRECKED;
+    public static final int SIDE_BIT_DALE_ABDUCTED = RadioRelay.BOARDED;
+    public static final int SIDE_BIT_QUEST_COMPLETE = RadioRelay.JAMMER;
+    public static final int SIDE_BIT_DALE_DISCOVERED = RadioRelay.DISCOVERED;
+    public static final int SIDE_BIT_DISH_RELAYED = RadioRelay.TUNED;
 
     // Chapter Titles (strict universal BitmapFont ASCII)
     public static final String[] CHAPTER_TITLES = {
@@ -382,7 +376,7 @@ public final class CampaignManager {
     private static final String RUNSTATE_FILE = "reborn_runstate.bin";
     private static final String RUNSTATE_TMP_FILE = "reborn_runstate.bin.tmp";
     private static final int RUNSTATE_MAGIC = 0x52425253; // "RBRS"
-    private static final int RUNSTATE_VERSION = 2; // v2 persists runDirectBountyCrystals (reads v1 cleanly)
+    private static final int RUNSTATE_VERSION = 3; // v2 adds bounty, v3 appends the planted cargo UID
 
     private static final Object SAVE_LOCK = new Object();
 
@@ -471,10 +465,11 @@ public final class CampaignManager {
     private static int satelliteCounterToastCdMs = 0;
 
     // Cached HUD objective state (updated in process(), read zero-alloc in paint())
-    private static String cachedRadarText = "1A: PASTURE RECON (0/8)";
-    private static String cachedPauseGoalText = "STAGE 1A: WRECK 8 PASTURE TARGETS (0/8)";
-    private static String cachedProgressSummary = "STAGE 1A: 0/8 TARGETS";
+    private static String cachedRadarText = "1A BEAM UP A SAMPLE";
+    private static String cachedPauseGoalText = FIELD_GUIDE[0];
+    private static String cachedProgressSummary = "1A BEAM UP A SAMPLE";
     private static String cachedSectorDangerText = null;
+    private static int lastRecPwr = -1;
     private static int cachedRadarColor = 0xFFFFD866;
     private static int cachedTargetTileX = 260;
     private static int cachedTargetTileY = 8;
@@ -526,7 +521,7 @@ public final class CampaignManager {
             || apexRank > 0
             || apexTrialBossMask != 0
             || apexTrialBountyClaimedMask != 0
-            || (sideQuestMask & 0x07) != 0
+            || (sideQuestMask & RadioRelay.PROGRESS) != 0
             || daleAbductionCount > 0
             || safeHasLiveOpsProgress();
     }
@@ -567,89 +562,61 @@ public final class CampaignManager {
         return daleAbductionCount;
     }
 
-    /**
-     * Marks Radio Dale's pirate station discovered in RAM and fires his iconic SPEAKER_DALE
-     * discovery comms beat (V9_CONTENT_SPEC §1.2) without forcing a disk save on untouched slots!
-     */
+    public static boolean isRadioDishRelayed() {
+        return (sideQuestMask & SIDE_BIT_DISH_RELAYED) != 0;
+    }
+
+    /** Discovery alone still does not occupy a fresh slot. */
     public static void onRadioDaleDiscovered() {
         boolean firstTime = (sideQuestMask & SIDE_BIT_DALE_DISCOVERED) == 0;
         sideQuestMask |= SIDE_BIT_DALE_DISCOVERED;
         if (firstTime || !isPirateJammerUnlocked()) {
-            CommsDialogUI.enqueue(
-                CommsDialogUI.SPEAKER_DALE,
-                "LIVE ON 51.9 FM! I KNEW IT! SAUCER OVER THE SHEEP FIELD!",
-                "SUCK ON THAT, DIRECTOR KANE! BEAM ME UP, SPACE PAL!",
-                5200,
-                false
-            );
+            boolean tuned = RebornNpcWorld.isDishRelayedThisRun();
+            boolean wrecked = !RebornNpcWorld.isShackIntactThisRun();
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_DALE,
+                tuned ? "FIVE VOICES UNDER THE STATIC. SAME AS LAST NIGHT."
+                      : wrecked ? "WELL, THAT SETTLES THE RENT."
+                                : "KANE TRACKS YOU ON MY WEATHER BAND.",
+                tuned || wrecked ? "REEL ME IN. I CAN JAM HIM FROM UP THERE."
+                                 : "LIFT MY DISH 8M. LOWER IT BACK. THEN REEL ME IN.",
+                5200, false);
         }
     }
 
-    /**
-     * Marks PARANOIA RADIO SHACK wrecked. Returns true ONLY on the exact transition
-     * that completes SIGNAL BREAKER and permanently unlocks PIRATE JAMMER!
-     */
     public static boolean onRadioShackWrecked() {
-        boolean justCompleted = false;
-        synchronized (SAVE_LOCK) {
-            sideQuestMask |= (SIDE_BIT_SHACK_WRECKED | SIDE_BIT_DALE_DISCOVERED);
-            if ((sideQuestMask & (SIDE_BIT_SHACK_WRECKED | SIDE_BIT_DALE_ABDUCTED))
-                    == (SIDE_BIT_SHACK_WRECKED | SIDE_BIT_DALE_ABDUCTED)
-                    && (sideQuestMask & SIDE_BIT_QUEST_COMPLETE) == 0) {
-                sideQuestMask |= SIDE_BIT_QUEST_COMPLETE;
-                justCompleted = true;
-            }
-            if (loadedOnce) {
-                Host host = Host.instance;
-                if (host != null) {
-                    saveLocked(host);
-                }
-            }
-        }
-        if (justCompleted) {
-            queueDalePirateJammerUnlockComms();
-        }
-        return justCompleted;
+        return recordRadioEvent(SIDE_BIT_SHACK_WRECKED);
     }
 
-    /**
-     * Increments Radio Dale abduction count and marks Dale abducted. Returns true ONLY
-     * on the exact transition that completes SIGNAL BREAKER and unlocks PIRATE JAMMER!
-     */
+    public static boolean onRadioDishRelayed() {
+        return recordRadioEvent(SIDE_BIT_DISH_RELAYED);
+    }
+
     public static boolean onRadioDaleAbducted() {
-        boolean justCompleted = false;
+        return recordRadioEvent(SIDE_BIT_DALE_ABDUCTED);
+    }
+
+    // Either order, even across runs. Wreckage is still a separate one-time salvage flag.
+    private static boolean recordRadioEvent(int event) {
+        boolean justCompleted;
         synchronized (SAVE_LOCK) {
-            if (daleAbductionCount < 999999) {
+            boolean wasComplete = isPirateJammerUnlocked();
+            if (event == SIDE_BIT_DALE_ABDUCTED && daleAbductionCount < 999999) {
                 daleAbductionCount++;
             }
-            sideQuestMask |= (SIDE_BIT_DALE_ABDUCTED | SIDE_BIT_DALE_DISCOVERED);
-            if ((sideQuestMask & (SIDE_BIT_SHACK_WRECKED | SIDE_BIT_DALE_ABDUCTED))
-                    == (SIDE_BIT_SHACK_WRECKED | SIDE_BIT_DALE_ABDUCTED)
-                    && (sideQuestMask & SIDE_BIT_QUEST_COMPLETE) == 0) {
-                sideQuestMask |= SIDE_BIT_QUEST_COMPLETE;
-                justCompleted = true;
-            }
-            if (loadedOnce) {
-                Host host = Host.instance;
-                if (host != null) {
-                    saveLocked(host);
-                }
-            }
+            sideQuestMask = RadioRelay.normalize(sideQuestMask | event);
+            justCompleted = !wasComplete && isPirateJammerUnlocked();
+            if (loadedOnce && Host.instance != null) saveLocked(Host.instance);
         }
-        if (justCompleted) {
-            queueDalePirateJammerUnlockComms();
+        if (justCompleted && RebornNpcWorld.isDaleAlive()) {
+            boolean live = RebornNpcWorld.isDishRelayedThisRun() && RebornNpcWorld.isDaleAboard();
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_DALE,
+                live ? "51.9 IS BACK. KEEP SOMETHING IN THAT CLAW."
+                     : "I TAPED THE JAMMER TO YOUR HULL. MIND THE WIRE.",
+                live ? "YOU HAUL THE LOAD. I BREAK THE MISSILE LOCK."
+                     : "PIRATE JAMMER ONLINE. -18% MISSILE TURN, +10% LOOT.",
+                5600, true);
         }
         return justCompleted;
-    }
-
-    private static void queueDalePirateJammerUnlockComms() {
-        CommsDialogUI.enqueue(
-            CommsDialogUI.SPEAKER_DALE,
-            "BROADCASTING LIVE FROM YOUR HULL! KANE'S AA GRID FRIED!",
-            "PIRATE JAMMER ONLINE: -18% MISSILE TURN AND +10% LOOT!",
-            5600,
-            true
-        );
     }
 
     public static int getRunDirectBountyCrystals() {
@@ -696,21 +663,7 @@ public final class CampaignManager {
     }
 
     public static String getSideQuestDossierLine() {
-        if ((sideQuestMask & SIDE_BIT_QUEST_COMPLETE) != 0) {
-            return SIDE_DOSSIER_COMPLETE;
-        }
-        boolean shackDone = (sideQuestMask & SIDE_BIT_SHACK_WRECKED) != 0;
-        boolean daleDone = (sideQuestMask & SIDE_BIT_DALE_ABDUCTED) != 0;
-        if (shackDone && !daleDone) {
-            return SIDE_DOSSIER_NEED_DALE;
-        }
-        if (daleDone && !shackDone) {
-            return SIDE_DOSSIER_NEED_SHACK;
-        }
-        if ((sideQuestMask & SIDE_BIT_DALE_DISCOVERED) != 0) {
-            return SIDE_DOSSIER_BOTH_NEEDED;
-        }
-        return SIDE_DOSSIER_UNDISCOVERED;
+        return RebornNpcWorld.getDaleDossierLine();
     }
 
     public static int getSideQuestDossierColor() {
@@ -727,7 +680,7 @@ public final class CampaignManager {
         if (stageIndex == STAGE_6B) {
             return countBits3(stage6BBeaconMask);
         }
-        return stageProgress;
+        return (stageIndex == STAGE_2B || stageIndex == STAGE_3A) ? maneuverTiles : stageProgress;
     }
 
     public static int getStage6BBeaconCount() {
@@ -753,7 +706,7 @@ public final class CampaignManager {
         if (stage6BActiveBeaconIdx < 0 || stage6BBeaconDwellMs <= 0) {
             return 0;
         }
-        int p = (stage6BBeaconDwellMs * 100) / 1600;
+        int p = (stage6BBeaconDwellMs * 100) / 800;
         return p > 100 ? 100 : p;
     }
 
@@ -1040,8 +993,8 @@ public final class CampaignManager {
             sectorBeatMask |= 64;
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_VEX,
-                "HIVE-BAY OVERLOAD CONFIRMED! ITS DORSAL ARMOR CRACKED!",
-                "KEEP RIPPING THOSE WASP-DRONES AND SLAMMING THEM HOME!",
+                "THE BAY IS OPEN. ANOTHER LOAD, UNIT-09.",
+                "RETURN THEIR EQUIPMENT.",
                 4000,
                 false
             );
@@ -1049,8 +1002,8 @@ public final class CampaignManager {
             sectorBeatMask |= 128;
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_VANCE,
-                "DAMN! YOU SNAPPED MY AEGIS RELAY RIGHT OUT OF ORBIT!",
-                "SHIELD IS DOWN - NICE CLAW WORK, HARVESTER!",
+                "THERE GOES A WHOLE YEAR OF FLIGHT TESTS.",
+                "NICE SWING.",
                 4000,
                 false
             );
@@ -1058,8 +1011,8 @@ public final class CampaignManager {
             sectorBeatMask |= 256;
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_ARCHON,
-                "YOU TORE MY MONOLITH PHALANX APART WITH BARE CLAWS!",
-                "YES, HEIR! STRIKE MY OPEN CORE BEFORE ECLIPSE PEAKS!",
+                "YOU FOUND THE SEAM.",
+                "AGAIN. WHILE THE EYE IS BRIGHT.",
                 4200,
                 false
             );
@@ -1831,6 +1784,7 @@ public final class CampaignManager {
     }
 
     private static void resetPerRunTransient() {
+        resetManeuver();
         runTimeMs = 0;
         runDirectBountyCrystals = 0;
         introBeatPlayed = false;
@@ -2020,19 +1974,12 @@ public final class CampaignManager {
             int sqMask = 0;
             int daleCount = 0;
             if (ver >= 4) {
-                sqMask = dis.readInt() & 0x0F;
+                sqMask = RadioRelay.normalize(dis.readInt());
                 daleCount = dis.readInt();
                 if (daleCount < 0) {
                     daleCount = 0;
                 } else if (daleCount > 999999) {
                     daleCount = 999999;
-                }
-                if ((sqMask & (SIDE_BIT_SHACK_WRECKED | SIDE_BIT_DALE_ABDUCTED))
-                        == (SIDE_BIT_SHACK_WRECKED | SIDE_BIT_DALE_ABDUCTED)) {
-                    sqMask |= SIDE_BIT_QUEST_COMPLETE;
-                }
-                if ((sqMask & 0x07) != 0) {
-                    sqMask |= SIDE_BIT_DALE_DISCOVERED;
                 }
             }
 
@@ -2067,7 +2014,11 @@ public final class CampaignManager {
             ch5HaleExtracted = hale;
 
             stageIndex = stIdx;
-            stageProgress = stProg;
+            // Old destruction counters have no meaning as continuous flight distance.
+            // Preserve all completed stages. Only the two decoy sites, scouts and
+            // exact beacon mask have durable intermediate checkpoints.
+            stageProgress = (stIdx == STAGE_5C || stIdx == STAGE_6B) ? stProg
+                : (stIdx == STAGE_4C && stProg == 0x21 ? 1 : 0);
             stage6BBeaconMask = (stIdx == STAGE_6B) ? decodeStage6BBeaconMaskFromProgress(stProg) : 0;
             stageBountyClaimedMask = stBountyMask;
             breachedBarrierMask = brMask;
@@ -2137,7 +2088,7 @@ public final class CampaignManager {
             }
             // v3 fields
             dos.writeInt(stageIndex);
-            dos.writeInt(stageProgress);
+            dos.writeInt(stageIndex == STAGE_4C && stageProgress == 1 ? 0x21 : stageProgress);
             dos.writeInt(stageBountyClaimedMask);
             dos.writeInt(breachedBarrierMask);
             dos.writeInt(staticRelicClaimedMask);
@@ -2146,7 +2097,7 @@ public final class CampaignManager {
             dos.writeInt(apexTrialBossMask);
             dos.writeInt(apexTrialBountyClaimedMask);
             // v4 fields (Radio Dale / SIGNAL BREAKER side-quest)
-            dos.writeInt(sideQuestMask & 0x0F);
+            dos.writeInt(sideQuestMask & RadioRelay.MASK);
             dos.writeInt(daleAbductionCount);
             dos.flush();
             return baos.toByteArray();
@@ -2191,6 +2142,7 @@ public final class CampaignManager {
                 dos.writeInt(runDirectBountyCrystals);
                 RebornShipSystems.saveRunState(dos);
                 RebornBosses.saveRunState(dos);
+                dos.writeInt(firstDecoyUid);
                 dos.flush();
                 writeAtomicFile(host, slotFile(RUNSTATE_FILE), slotFile(RUNSTATE_TMP_FILE), baos.toByteArray());
             } catch (Throwable ignore) {
@@ -2221,7 +2173,7 @@ public final class CampaignManager {
                         DataInputStream dis = new DataInputStream(fis);
                         int magic = dis.readInt();
                         int ver = dis.readInt();
-                        if (magic == RUNSTATE_MAGIC && (ver == 1 || ver == RUNSTATE_VERSION)) {
+                        if (magic == RUNSTATE_MAGIC && ver >= 1 && ver <= RUNSTATE_VERSION) {
                             resetPerRunTransient();
                             runRematchBountyClaimedMask = dis.readInt() & 0x0F;
                             for (int i = 0; i < 4; i++) {
@@ -2265,6 +2217,7 @@ public final class CampaignManager {
                             }
                             RebornShipSystems.loadRunState(dis);
                             RebornBosses.loadRunState(dis);
+                            if (ver >= 3) firstDecoyUid = dis.readInt();
                             restored = true;
                         }
                     } catch (Throwable ignore) {
@@ -2539,11 +2492,24 @@ public final class CampaignManager {
         }
         processSectorHazards(playerTileX, playerTileY, deltaMs);
 
+        // Rebind a held object after Continue. A restored tow starts at the
+        // checkpoint and cannot inherit distance from the previous world.
+        GameObj carried = GameLogic.player.grabbedObj;
+        if (load == null && cargo(carried)) {
+            load = carried;
+            loadUid = carried.uid;
+            towStart = playerTileX;
+        } else if (load != null && (load != carried || load.uid != loadUid || load.deleted)) {
+            load = null;
+        }
+
         // 4b. Side Ops, Secrets, Blueprints, Relics & Story Twists engine tick (§2..§6)
         try {
             RebornOps.processFrame(playerTileX, playerTileY, deltaMs);
         } catch (Throwable ignore) {
         }
+
+        flyRoute(playerTileX, playerTileY);
 
         // 5. Per-chapter / 22-stage story state machine
         switch (chapter) {
@@ -2736,7 +2702,7 @@ public final class CampaignManager {
                 } catch (Throwable ignore) {
                 }
             }
-            // §7.1: 2A/3A/4A now transition into live Gatehouse Skirmishes (3/4/4 defenders right past wall!)
+            // Re-evaluate the field objective now that the gate is open.
             refreshHudCache(true);
         }
     }
@@ -2785,19 +2751,21 @@ public final class CampaignManager {
             highAltFlakTimerMs = 0;
         }
 
-        // 2. Deep Vault Subterranean Jammer (tileX >= 992 && tileY >= 16) when Shield < Lv.5 AND DR < 18%
+        // Each rescued scout takes one of the five dampers offline.
         // V9-GP-03: Uses true total Shield Level (Xenoclaw LV.4 needs +1 pip -> LV.5; Solaris-0 LV.5 immune stock!)
         int shieldLv = safeGetTotalShieldLevel(activeShip);
-        if (tileX >= BARRIER_VAULT_MIN_X && tileY >= BARRIER_VAULT_TILE_Y && shieldLv < 5 && res < 18) {
+        int liveDampers = 5 - persistedCh5Kin;
+        if (tileX >= BARRIER_VAULT_MIN_X && tileY >= BARRIER_VAULT_TILE_Y && shieldLv < 5
+                && res < 18 && liveDampers > 0 && !ch5KinFreed) {
             vaultJammerTimerMs += deltaMs;
             if (vaultWarnCooldownMs <= 0 && GameApp.gameScreen != null) {
                 vaultWarnCooldownMs = 4500;
-                GameApp.gameScreen.addWorldTextMessageFixed("VAULT JAMMER - UPGRADE SHIELD LV.5!", 0xFFFF4466, false);
+                GameApp.gameScreen.addWorldTextMessageFixed("FREE SCOUTS TO WEAKEN JAMMER", 0xFFFF4466, false);
             }
-            if (vaultJammerTimerMs >= 500) {
+            if (vaultJammerTimerMs >= (isPirateJammerUnlocked() ? 3500 : 2500) / liveDampers) {
                 vaultJammerTimerMs = 0;
                 try {
-                    GameLogic.player.inflictDamage(2 << 16); // -4 HP/s subterranean drain
+                    GameLogic.player.inflictDamage(2 << 16); // Up to 4 HP/s with all five dampers online
                 } catch (Throwable ignore) {
                 }
             }
@@ -2811,69 +2779,38 @@ public final class CampaignManager {
     // =========================================================================
 
     private static void queueChapterIntroBeat(int ch) {
+        // A restart in the middle of a chapter should not replay an outdated order.
+        if (ch >= CH_COMPLETE_MASTERY || stageIndex != chapterToFirstStage(ch)) return;
         switch (ch) {
             case CH_1_BROKEN_SIGNAL:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_VEX,
-                    "UNIT-09, AN UNLOGGED SAM WALL SEALS THE EASTERN CANYON.",
-                    "FLY WEST AND SHATTER THE POWER PLANT TO DROP THEIR GRID.",
-                    5500,
-                    false
-                );
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_KANE,
-                    "YOU ARE LATE, LITTLE HARVESTER. WE KNEW YOU WERE COMING.",
-                    "CROSS MY MISSILE WALL AND WE SCRAP YOUR HULL FOR PARTS.",
-                    5200,
-                    false
-                );
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VEX,
+                    "UNIT-09. ROUTINE HARVEST. ONE LIVE SAMPLE.",
+                    "IGNORE ANY TRANSMISSION ASKING FOR HELP.", 4800, false);
                 break;
             case CH_2_IRON_CANYON:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_VEX,
-                    "IGNORE THAT SUB-SURFACE STATIC. IT IS HUMAN NOISE.",
-                    "CROSS THE DEAD SAM WALL EAST INTO THE RED CANYON NOW.",
-                    5000,
-                    false
-                );
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VEX,
+                    "THEIR CANYON FREIGHT CARRIES A TRACKING TAG.",
+                    "TAKE A LOAD. LET THE CARRIER FIND YOU.", 4700, false);
                 break;
             case CH_3_BLIND_SKY:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_VEX,
-                    "PAST BOOM TOWN, A RADAR DISH GUIDES THEIR FIGHTER JETS.",
-                    "SHATTER THE EASTERN RADAR AT TILE 835 TO CLEAR THE SKY.",
-                    5000,
-                    false
-                );
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VANCE,
+                    "THAT DISH CAN SEE OVER THE RIDGE.",
+                    "FUNNY THING. IT CAN'T SEE THE ROAD.", 4600, false);
                 break;
             case CH_4_PROTOCOL_ECLIPSE:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_ARCHON,
-                    "VANCE OPENED MY CHANNEL. I AM ARCHON-ZERO, FIRST VESSEL.",
-                    "VEX KNEW I SLEPT HERE. YOUR FLEET FEARS WHAT I CARRY.",
-                    5500,
-                    false
-                );
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_ARCHON,
+                    "I AM THE SHIP THEY DUG UP. ARCHON-ZERO.",
+                    "LOWER YOUR CLAW. I CAN USE THE WIRE.", 4600, false);
                 break;
             case CH_5_THE_DEEP_VAULT:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_ARCHON,
-                    "DIVE DOWN THE AREA 51 SHAFT INTO THE DEEP BUNKER.",
-                    "FREE YOUR FIVE CAGED KIN TO SNAP KANE'S NEURAL DAMPERS.",
-                    5200,
-                    false
-                );
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_HALE,
+                    "I'VE BEEN TAPPING ON THIS PIPE FOR DAYS.",
+                    "IF YOU HEAR ME, DROP SOMETHING BACK.", 4600, false);
                 break;
             case CH_6_ECLIPSE_REBORN:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_ARCHON,
-                    "ASCEND FROM THE BUNKER INTO THE OPEN DESERT SKY.",
-                    "FORTY YEARS IN STONE HAVE ENDED. MEET ME IN THE LIGHT.",
-                    5200,
-                    false
-                );
-                break;
-            default:
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_ARCHON,
+                    "TAKE THE SIGNAL UP INTO THE SKY.",
+                    "LET THE CABLE HANG FREE.", 4200, false);
                 break;
         }
     }
@@ -2887,8 +2824,8 @@ public final class CampaignManager {
             sectorBeatMask |= 1;
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_VEX,
-                "HV FENCE BREACHED! COOLING TOWERS CONFIRMED AHEAD.",
-                "CLEAR THE ARMY OUTPOST THEN SHATTER THE POWER PLANT.",
+                "THE GRID HUMS AT OUR DISTRESS FREQUENCY.",
+                "THROW A LOAD WEST. WATCH THE TOWERS.",
                 4600,
                 false
             );
@@ -2924,8 +2861,8 @@ public final class CampaignManager {
                 sectorBeatMask |= 2;
                 CommsDialogUI.enqueue(
                     CommsDialogUI.SPEAKER_KANE,
-                    "SCRAMBLING HIVE-CARRIER VALKYRIE! DEPLOY WASP-DRONES!",
-                    "GRAB ITS DRONES AND WHIP THEM INTO ITS GLOWING BELLY!",
+                    "VALKYRIE, THE TAG IS OVER THE CANYON.",
+                    "DO NOT OPEN THE BAY ABOVE THAT THING.",
                     4800,
                     false
                 );
@@ -2949,13 +2886,14 @@ public final class CampaignManager {
                 sectorBeatMask |= 4;
                 CommsDialogUI.enqueue(
                     CommsDialogUI.SPEAKER_VANCE,
-                    "THIS IS CAPT. VANCE, CALLSIGN ICARUS-1. HOLD YOUR LINE.",
-                    "YOU TOUCH THAT RADAR DISH AND YOU ANSWER TO MY SAUCER.",
+                    "ICARUS ONE. I'VE GOT FIVE RADAR RETURNS.",
+                    "I CAN ONLY SEE ONE OF YOU.",
                     4800,
                     false
                 );
             }
-            if (!ch3RadarCleared && tileX >= 800 && CampaignBridge.isVanillaMissionComplete(29)) {
+            if (tileX >= 800 && (ch3RadarCleared || CampaignBridge.isVanillaMissionComplete(29)
+                    || (tileX <= 895 && CampaignBridge.isRadarClearedInWorld()))) {
                 onCh3RadarCleared();
             }
         } else if (stageIndex == STAGE_3D) {
@@ -2978,8 +2916,8 @@ public final class CampaignManager {
                 sectorBeatMask |= 8;
                 CommsDialogUI.enqueue(
                     CommsDialogUI.SPEAKER_VEX,
-                    "UNIT-09, YOU HAVE BROKEN TETHER. PROTOCOL ECLIPSE ACTIVE.",
-                    "DEPLOYING NIGHTSHADE-9. ERASE THE ROGUE AND THE VAULT.",
+                    "CORRECTION. UNIT-09 IS NOW A SAMPLE.",
+                    "NIGHTSHADE, PROCEED WITH COLLECTION.",
                     5200,
                     true
                 );
@@ -2998,12 +2936,12 @@ public final class CampaignManager {
     }
 
     private static void processChapter5(int tileX, int tileY) {
-        if (tileX >= 980 && tileY >= 16 && (sectorBeatMask & 16) == 0) {
+        if (tileX >= 980 && tileY >= 16 && !ch5HaleExtracted && (sectorBeatMask & 16) == 0) {
             sectorBeatMask |= 16;
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_HALE,
-                "THIS IS PRESIDENT HALE. KANE LOCKED ME IN THIS REACTOR!",
-                "PURGE THE COILS, FREE YOUR KIN, THEN PULL ME OUT ALIVE!",
+                "HALE HERE. FIVE CAGES ON MY POWER METER.",
+                "EVERY SCOUT YOU LIFT CUTS THE STATIC.",
                 5800,
                 true
             );
@@ -3018,12 +2956,12 @@ public final class CampaignManager {
         if (stageIndex == STAGE_5C) {
             int kin = getCh5RescuedKinCount();
             stageProgress = kin;
-            if (!ch5KinFreed && kin >= 3 && kin < 5 && !ch5KinHalfPlayed) {
+            if (!ch5KinFreed && kin == 3 && !ch5KinHalfPlayed) {
                 ch5KinHalfPlayed = true;
                 CommsDialogUI.enqueue(
                     CommsDialogUI.SPEAKER_HALE,
-                    "THREE KIN FREED - THE VAULT DAMPER COILS ARE BLOWING!",
-                    "FIND THE LAST TWO CAGES BEFORE KANE COLLAPSES THE SHAFT!",
+                    "I CAN HEAR THE ROOM AGAIN.",
+                    "TWO CAGES STILL DRAWING POWER.",
                     4500,
                     false
                 );
@@ -3037,8 +2975,8 @@ public final class CampaignManager {
                 }
                 CommsDialogUI.enqueue(
                     CommsDialogUI.SPEAKER_HALE,
-                    "ALL FIVE COMRADES ARE FREE! NOW PULL ME OUT OF HERE!",
-                    "I HOLD THE FINAL VAULT CIPHER. BEAM ME UP FROM REACTOR!",
+                    "THAT'S ALL FIVE. ONE MORE PICKUP.",
+                    "PRESIDENT OF THE UNITED STATES. REACTOR FLOOR.",
                     5200,
                     true
                 );
@@ -3053,16 +2991,16 @@ public final class CampaignManager {
 
     private static void processChapter6(int tileX, int tileY, int deltaMs) {
         if (stageIndex == STAGE_6B) {
-            // 3 Harmonic Sky Beacons at t940, t1020, t1085 (open sky tileY <= 10, hold 1.6s each)
+            // The empty cable acts as a receiver. Any order, one saved bit per beacon.
             int hitBeacon = -1;
-            if (tileY <= 11) {
+            if (tileY <= 11 && antennaDown()) {
                 for (int i = 0; i < STAGE_6B_BEACON_TILES.length; i++) {
                     if ((stage6BBeaconMask & (1 << i)) == 0) {
                         int d = tileX - STAGE_6B_BEACON_TILES[i];
                         if (d < 0) {
                             d = -d;
                         }
-                        if (d <= 22) {
+                        if (d <= 6) {
                             hitBeacon = i;
                             break;
                         }
@@ -3075,7 +3013,7 @@ public final class CampaignManager {
                     stage6BBeaconDwellMs = 0;
                 }
                 stage6BBeaconDwellMs += deltaMs;
-                if (stage6BBeaconDwellMs >= 1600) {
+                if (stage6BBeaconDwellMs >= 800) {
                     stage6BBeaconDwellMs = 0;
                     stage6BActiveBeaconIdx = -1;
                     stage6BBeaconMask |= (1 << hitBeacon);
@@ -3093,7 +3031,16 @@ public final class CampaignManager {
                         } catch (Throwable ignore) {
                         }
                     }
+                    if (syncedCount < 3) {
+                        CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VEX,
+                            syncedCount == 1 ? "FLIGHT RECORD. SCOUTS ONE TO FIVE." : "FLIGHT RECORD. UNIT ZERO NINE.",
+                            "RECOVERY COST EXCEEDS SAMPLE VALUE.",
+                            4100, true);
+                    }
                     if (syncedCount >= 3) {
+                        CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_ARCHON,
+                            "MESSAGE THREE. RETURN CHANNEL OPEN.",
+                            "YOU CAN ANSWER THEM NOW.", 4100, true);
                         advanceStage(STAGE_6B, "STAGE 6B CLEAR: +" + STAGE_BOUNTIES[STAGE_6B] + " CRYSTALS");
                     } else {
                         save();
@@ -3111,7 +3058,7 @@ public final class CampaignManager {
             if (RebornBosses.isBossActive() || RebornBosses.isBossPending()) {
                 return;
             }
-            if (RebornBosses.isPlayerInOpenSky() && !safeIsTwistActive()) {
+            if (tileX >= 896 && RebornBosses.isPlayerInOpenSky() && !safeIsTwistActive()) {
                 ch6AscentOpenSkyMs += deltaMs;
                 if (ch6AscentOpenSkyMs >= 1800 && bossSummonCooldownMs <= 0) {
                     if (RebornBosses.summonChapterBoss(BOSS_ARCHON, false)) {
@@ -3226,143 +3173,227 @@ public final class CampaignManager {
     // WORLD ACTION & MISSION STAGE TRACKERS (CALLED BY CampaignBridge)
     // =========================================================================
 
-    /**
-     * Tracks kills (actionType=0), abductions (actionType=1), and destructions (actionType=3)
-     * across the 22 persistent campaign stages (zero softlock, UID-deduped).
-     */
+    // Story events have typed causes. A casualty is never evidence that a radio
+    // tower, a vehicle or a relay has been disabled.
     public static void onStageWorldAction(int actionType, int tileX, int tileY, int objUid) {
-        if (actionType == 2 || stageIndex >= STAGE_MASTERY) {
-            return; // Ignore partial damage events (2) and Mastery
-        }
-        if (objUid != Integer.MIN_VALUE) {
-            for (int i = 0; i < stageActionUids.length; i++) {
-                if (stageActionUids[i] == objUid) {
-                    return;
-                }
+        onStageWorldAction(actionType, tileX, tileY, objUid, -1, -1);
+    }
+
+    public static void onStageWorldAction(int action, int x, int y, int uid, int type, int cls) {
+        if (y >= 16) return;
+        boolean air = type == 8 || cls == 27 || cls == 31;
+        boolean valid = (stageIndex == STAGE_1A && action == 1 && x >= 112 && x < 430)
+            || (stageIndex == STAGE_3B && action == 3 && air && x >= 716 && x < 896)
+            || (stageIndex == STAGE_4B && action == 3 && (cls == 14 || air) && x >= 896);
+        if (!valid) return;
+        if (uid != Integer.MIN_VALUE) {
+            for (int previous : stageActionUids) {
+                if (previous == uid) return;
             }
-            stageActionUids[stageActionUidCursor] = objUid;
+            stageActionUids[stageActionUidCursor] = uid;
             stageActionUidCursor = (stageActionUidCursor + 1) % stageActionUids.length;
         }
+        finishFieldTask();
+    }
 
-        boolean counted = false;
+    private static boolean cargo(GameObj obj) {
+        return obj != null && !obj.deleted && obj.fpPos != null
+            && !obj.isAbductionTarget && obj.objType != GameObj.eTypeNPC;
+    }
+
+    // Only a real clamp starts a tow. Never serialize a world reference or let
+    // two different objects contribute distance to the same uninterrupted run.
+    private static GameObj load;
+    private static int loadUid, towStart, lowStart = -1;
+    private static int firstDecoyUid = Integer.MIN_VALUE;
+    private static boolean lastHudLoaded;
+    private static int lastHudLoadUid;
+    private static int maneuverTiles;
+    private static int lastManeuverTiles = -1;
+    private static int lastHudTarget = -1;
+    private static int lastHudTargetY = -1;
+
+    private static void resetManeuver() {
+        load = null;
+        firstDecoyUid = Integer.MIN_VALUE;
+        lowStart = -1;
+        maneuverTiles = 0;
+    }
+
+    public static void onCargoGrab(GameObj obj) {
+        load = null;
+        if (!cargo(obj)) return;
+        load = obj;
+        loadUid = obj.uid;
+        int x = TiledLevel.worldToTileX(obj.fpPos[0]);
+        towStart = x;
+        if ((obj.fpPos[1] >> 20) >= 16) return;
+        if (stageIndex == STAGE_2A && x >= 430 && x < 716
+                && !isBarrierLockedForCurrentShip(BARRIER_B2_SAM_WALL)) {
+            finishFieldTask();
+        } else if (stageIndex == STAGE_4B && x >= 896 && obj.objClass == 14) {
+            finishFieldTask();
+        }
+    }
+
+    public static int getCargoDropRadius() {
+        if (stageIndex == STAGE_2C) return 8;
+        if (stageIndex == STAGE_4C) return 6;
+        if (stageIndex == STAGE_5A) return 4;
+        return 0;
+    }
+
+    private static int nearestShaft(int x) {
+        return x >= 1068 ? TILE_BUNKER_SHAFT_EAST : TILE_BUNKER_SHAFT;
+    }
+
+    public static void onCargoRelease(GameObj obj, int speedFp) {
+        boolean tracked = cargo(obj) && obj == load && obj.uid == loadUid;
+        load = null;
+        if (!tracked || obj.fpVel == null || (obj.fpPos[1] >> 20) >= 16) return;
+        int x = TiledLevel.worldToTileX(obj.fpPos[0]);
         switch (stageIndex) {
-            case STAGE_1A: // Pasture Recon: 8 targets in Sector I (tileX 112..430)
-                if (tileX >= 112 && tileX <= 430) {
-                    counted = true;
-                }
+            case STAGE_1B:
+                if (x < 112 && obj.fpVel[0] <= -(8 << 16)) finishFieldTask();
                 break;
-            case STAGE_1B: // West HV Outpost: 4 targets in West/Plant (tileX < 112)
-                if (tileX < 112) {
-                    counted = true;
-                }
+            case STAGE_2C:
+                if (Math.abs(x - TILE_CANYON_DUEL) <= getCargoDropRadius()
+                        && speedFp >= (12 << 16)) finishFieldTask();
                 break;
-            case STAGE_2A: // §7.1 Canyon Gatehouse Skirmish: 3 defenders right past breached B2 (430..540)
-                if (((breachedBarrierMask & 2) != 0 || !isBarrierLockedForCurrentShip(BARRIER_B2_SAM_WALL))
-                        && tileX >= 430 && tileX <= 540 && tileY < 16) {
-                    counted = true;
-                }
+            case STAGE_3B:
+                if (x >= 716 && x < 896 && obj.fpVel[1] <= -(12 << 16)) finishFieldTask();
                 break;
-            case STAGE_2B: // Canyon Convoy Ambush: 10 targets in Canyon (430..716)
-                if (tileX >= 430 && tileX <= 716) {
-                    counted = true;
-                }
+            case STAGE_4B:
+                // A failed interception need not depend on another tank spawning.
+                if (x >= 896 && obj.fpVel[1] >= (12 << 16)) finishFieldTask();
                 break;
-            case STAGE_2C: // Armored Relay Purge: 6 targets in Canyon (430..716)
-                if (tileX >= 430 && tileX <= 716) {
-                    counted = true;
-                }
-                break;
-            case STAGE_3A: // §7.1 Boom Town Gatehouse Skirmish: 4 defenders right past breached B3 (716..800)
-                if (((breachedBarrierMask & 4) != 0 || !isBarrierLockedForCurrentShip(BARRIER_B3_PHASE_LOCK))
-                        && tileX >= 716 && tileX <= 800 && tileY < 16) {
-                    counted = true;
-                }
-                break;
-            case STAGE_3B: // Neon Blackout: 12 targets in Boom Town (716..840)
-                if (tileX >= 716 && tileX <= 840) {
-                    counted = true;
-                }
-                break;
-            case STAGE_3C: // Radar Ridge fallback counter (6 targets in Radar Ridge 800..895)
-                if (tileX >= 800 && tileX <= 895 && actionType == 3) {
-                    stageProgress++;
-                    if (stageProgress >= 6) {
-                        onCh3RadarCleared();
-                        return;
+            case STAGE_4C:
+                if (Math.abs(x - currentTransmitter()) <= getCargoDropRadius()
+                        && obj.uid != firstDecoyUid && Math.abs(x - towStart) >= 2
+                        && speedFp <= (10 << 16)) {
+                    if (stageProgress == 0) {
+                        firstDecoyUid = obj.uid;
+                        stageProgress = 1;
+                        save();
+                        refreshHudCache(true);
+                        CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VANCE,
+                            "THAT ONE IS REPEATING YOUR CALL SIGN.",
+                            "PLANT THE SECOND DECOY FURTHER EAST.", 4200, false);
+                    } else {
+                        finishFieldTask();
                     }
-                    save();
-                    refreshHudCache(true);
-                }
-                return;
-            case STAGE_4A: // §7.1 Area 51 Gatehouse Skirmish: 4 defenders right past breached B4 (896..1010)
-                if (((breachedBarrierMask & 8) != 0 || !isBarrierLockedForCurrentShip(BARRIER_B4_A51_QUAR))
-                        && tileX >= 896 && tileX <= 1010 && tileY < 16) {
-                    counted = true;
+                } else if (Math.abs(x - currentTransmitter()) <= getCargoDropRadius() && GameApp.gameScreen != null) {
+                    String hint = obj.uid == firstDecoyUid ? "USE FRESH CARGO"
+                        : Math.abs(x - towStart) < 2 ? "CARRY AT LEAST 32M" : "SLOW DOWN BEFORE RELEASE";
+                    GameApp.gameScreen.addWorldTextMessageFixed(hint, 0xFFFFD866, false);
                 }
                 break;
-            case STAGE_4B: // Armor Column Smash: 10 targets in Area 51 Surface (x>=896, y<16)
-                if (tileX >= 896 && tileY < 16) {
-                    counted = true;
-                }
-                break;
-            case STAGE_4C: // Hangar Siege: 8 targets in Area 51 Core (x>=960, y<16)
-                if (tileX >= 960 && tileY < 16) {
-                    counted = true;
-                }
-                break;
-            case STAGE_5A: // Surface Shaft Siege: 10 defenders near Area 51 / Shaft (x>=920, y<16)
-                if (tileX >= 920 && tileY < 16) {
-                    counted = true;
-                }
-                break;
-            case STAGE_5B: // Unseal Deep Vault: 8 vault coils/commandos inside Deep Vault (x>=990, y>=16)
-                if (tileX >= 990 && tileY >= 16) {
-                    counted = true;
-                }
-                break;
-            case STAGE_6A: // Ascent Under Fire: 6 surface blockade targets (x>=896, y<=14)
-                if (tileX >= 896 && tileY <= 14) {
-                    counted = true;
-                }
+            case STAGE_5A:
+                if (Math.abs(x - nearestShaft(x)) <= getCargoDropRadius()
+                        && obj.fpVel[1] >= 0) finishFieldTask();
                 break;
             default:
-                return;
+                break;
         }
+    }
 
-        if (!counted) {
-            return;
+    private static int currentTransmitter() {
+        return stageProgress == 0 ? 980 : 1030;
+    }
+
+    private static boolean antennaDown() {
+        return GameLogic.player.grabbedObj == null
+            && (GameLogic.player.chainState == ObjPlayer.eChainStateExpanding
+                || GameLogic.player.chainState == ObjPlayer.eChainStateDown);
+    }
+
+    private static void flyRoute(int x, int y) {
+        maneuverTiles = 0;
+        switch (stageIndex) {
+            case STAGE_2B:
+                GameObj held = GameLogic.player.grabbedObj;
+                if (!cargo(held) || x < 430 || x >= 716 || y >= 16) {
+                    load = null;
+                    break;
+                }
+                // Continue can restore an already closed claw without a grab callback.
+                if (load != held || loadUid != held.uid || towStart < 430 || towStart >= 716) {
+                    load = held;
+                    loadUid = held.uid;
+                    towStart = x;
+                }
+                maneuverTiles = Math.abs(x - towStart);
+                if (maneuverTiles >= 8) finishFieldTask();
+                break;
+            case STAGE_3A:
+                if (x < 716 || x >= 835 || y >= 16 || isBarrierLockedForCurrentShip(BARRIER_B3_PHASE_LOCK)) {
+                    lowStart = -1;
+                    break;
+                }
+                int clearance = CampaignBridge.getTerrainFloorTileY(
+                    GameLogic.player.fpPos[0], GameLogic.player.fpPos[1]) - y;
+                if (clearance < 0 || clearance > 4) {
+                    lowStart = -1;
+                    break;
+                }
+                if (lowStart < 0) lowStart = x;
+                maneuverTiles = Math.abs(x - lowStart);
+                if (maneuverTiles >= 6) finishFieldTask();
+                break;
+            case STAGE_4A:
+                if (x >= 910 && x <= 960 && y < 14 && antennaDown()
+                        && !isBarrierLockedForCurrentShip(BARRIER_B4_A51_QUAR)) finishFieldTask();
+                break;
+            case STAGE_5B:
+                if (x >= 992 && y >= 20 && !isBarrierLockedForCurrentShip(BARRIER_B5_DEEP_VAULT)) {
+                    finishFieldTask();
+                }
+                break;
+            case STAGE_6A:
+                if (x >= 896 && y <= 10 && antennaDown()) finishFieldTask();
+                break;
+            default:
+                break;
         }
+    }
 
-        stageProgress++;
-        int goal = STAGE_GOALS[stageIndex];
-        if (stageProgress >= goal) {
-            int doneStage = stageIndex;
-            int bounty = STAGE_BOUNTIES[doneStage];
-            advanceStage(doneStage, "STAGE " + STAGE_CODES[doneStage] + " CLEAR: +" + bounty + " CR!");
-            // §1.1 In-character mid-chapter story beats (ZERO Hangarspeak!)
-            if (doneStage == STAGE_1A) {
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_VEX,
-                    "PASTURE SAMPLE LOGGED. MOVE WEST TO THE HV FENCE LINE.",
-                    "BREAK THEIR PERIMETER AND KILL THE POWER PLANT TOWERS.",
-                    4800,
-                    true
-                );
-            } else if (doneStage == STAGE_5A) {
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_ARCHON,
-                    "THE OUTER GARRISON FALLS. MY CRADLE CALLS FROM BELOW.",
-                    "DROP DOWN THE WEST OR EAST SHAFT INTO KANE'S DEEP VAULT.",
-                    5000,
-                    true
-                );
-            }
-        } else {
-            // Save every 2 progress ticks to avoid disk spam while persisting run effort
-            if ((stageProgress & 1) == 0) {
-                save();
-            }
-            refreshHudCache(true);
+    private static void finishFieldTask() {
+        int done = stageIndex;
+        maneuverTiles = 0;
+        advanceStage(done, STAGE_CODES[done] + "  +" + STAGE_BOUNTIES[done] + " CR");
+        switch (done) {
+            case STAGE_1A:
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VEX,
+                    "SAMPLE ACCEPTED. ANOTHER SIGNAL IN THE BEAM.",
+                    "WEST OF THE FENCE. THROW SOMETHING AT THE GRID.", 4600, false);
+                break;
+            case STAGE_2A:
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_KANE,
+                    "THE TAG IS MOVING. KEEP THE CARRIER BACK.",
+                    "LET'S SEE HOW FAR IT TAKES THE BAIT.", 4100, false);
+                break;
+            case STAGE_3B:
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VANCE,
+                    "MY RADAR JUST CALLED THAT A SCOUT.",
+                    "WHAT ELSE HAS IT BEEN GETTING WRONG?", 4400, false);
+                break;
+            case STAGE_4A:
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VANCE,
+                    "THAT ORDER TO SCRAP YOU CAME FROM ORBIT.",
+                    "STEAL A TANK OR SLAM A LOAD STRAIGHT DOWN.", 4500, true);
+                break;
+            case STAGE_5A:
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_HALE,
+                    "HEARD THAT ALL THE WAY DOWN HERE.",
+                    "BOTH SHAFTS LEAD TO US. MIND THE SEAL.", 4200, false);
+                break;
+            case STAGE_6A:
+                CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_ARCHON,
+                    "THREE BEACONS. ONE MESSAGE IN EACH.",
+                    "LOWER YOUR EMPTY CLAW TO LISTEN.", 4200, false);
+                break;
+            default:
+                break;
         }
     }
 
@@ -3448,18 +3479,17 @@ public final class CampaignManager {
     }
 
     private static void onCh3RadarCleared() {
-        if (ch3RadarCleared && stageIndex > STAGE_3C) {
-            return;
-        }
+        if (ch3RadarCleared && stageIndex >= STAGE_3D) return;
         ch3RadarCleared = true;
         // S-04: Always complete vanilla Mission 29 so Death Zone 2 infinite Fighter Jets stop immediately!
-        CampaignBridge.forceCompleteRadarMission();
+        // stopSuccess can synchronously re-enter the vanilla callback. Commit the stage first.
         // S-04: Retroactively credit any skipped earlier Ch.3 stage bounties (3A/3B)
         creditSkippedStagesBefore(STAGE_3A, STAGE_3C);
         bossSummonCooldownMs = 1200;
         if (stageIndex <= STAGE_3C) {
             stageIndex = STAGE_3C;
             advanceStage(STAGE_3C, "STAGE 3C CLEAR: +" + STAGE_BOUNTIES[STAGE_3C] + " CRYSTALS");
+            if (!CampaignBridge.isVanillaMissionComplete(29)) CampaignBridge.forceCompleteRadarMission();
         } else {
             save();
             refreshHudCache(true);
@@ -3530,8 +3560,8 @@ public final class CampaignManager {
             } else {
                 CommsDialogUI.enqueue(
                     CommsDialogUI.SPEAKER_HALE,
-                    "CIPHER SECURED! FINISH FREEING YOUR FIVE CAGED KIN!",
-                    "SNAP ALL FIVE DAMPERS TO UNLOCK THE VAULT CORE!",
+                    "WELL. FIRST TIME I'VE FLOWN COACH.",
+                    "LET'S GET THE OTHERS.",
                     4800,
                     true
                 );
@@ -3568,128 +3598,40 @@ public final class CampaignManager {
     // =========================================================================
 
     public static void onBossSpawned(int bossId, boolean isRematch) {
+        if (bossId < 0 || bossId > BOSS_ARCHON) return;
         if (isRematch || chapter >= CH_COMPLETE_MASTERY) {
-            int r = getApexRank();
-            String rankTag = (r > 0) ? APEX_RANK_CODES[r] : "REMATCH:";
-            switch (bossId) {
-                case BOSS_VALKYRIE:
-                    if (r == 0) {
-                        CommsDialogUI.enqueue(
-                            CommsDialogUI.SPEAKER_KANE,
-                            "BACKUP HIVE-CARRIER VALKYRIE LAUNCHED IN IRON CANYON!",
-                            "CRUSH THAT REBOOTED GUNSHIP FOR HEAVY SALVAGE INTEL!",
-                            4600,
-                            true
-                        );
-                    } else {
-                        CommsDialogUI.enqueue(
-                            CommsDialogUI.SPEAKER_KANE,
-                            rankTag + " HIVE-CARRIER VALKYRIE DEPLOYED!",
-                            "RIP ITS WASP-DRONES OUT OF THE SKY FOR APEX BOUNTY!",
-                            4200,
-                            true
-                        );
-                    }
-                    break;
-                case BOSS_ICARUS:
-                    if (r == 0) {
-                        CommsDialogUI.enqueue(
-                            CommsDialogUI.SPEAKER_VANCE,
-                            "VANCE IN ICARUS-1. WANT A LIVE SPARRING RUN OVER RADAR?",
-                            "BEAT MY PHASE SHIELD AND I WILL DROP CONCLAVE SPECS!",
-                            4600,
-                            true
-                        );
-                    } else {
-                        CommsDialogUI.enqueue(
-                            CommsDialogUI.SPEAKER_VANCE,
-                            rankTag + " ICARUS-1 LIVE. READY FOR A REAL DUEL, PILOT?",
-                            "SNAP MY AEGIS RELAY PODS TO BREAK THE SHIELD!",
-                            4200,
-                            true
-                        );
-                    }
-                    break;
-                case BOSS_NIGHTSHADE:
-                    if (r == 0) {
-                        CommsDialogUI.enqueue(
-                            CommsDialogUI.SPEAKER_VEX,
-                            "CONCLAVE BACKUP UNIT NIGHTSHADE-9 LOCKED ON YOUR TRAIL!",
-                            "RIP ITS PRISM VEIL AGAIN TO SEIZE ITS PRECURSOR CIPHER!",
-                            4600,
-                            true
-                        );
-                    } else {
-                        CommsDialogUI.enqueue(
-                            CommsDialogUI.SPEAKER_VEX,
-                            rankTag + " NIGHTSHADE-9 PRISM-WING LOCKED ON YOU.",
-                            "SHATTER ITS MIRAGE CLONES AND CLAIM THE APEX BOUNTY!",
-                            4200,
-                            true
-                        );
-                    }
-                    break;
-                case BOSS_ARCHON:
-                    CommsDialogUI.enqueue(
-                        CommsDialogUI.SPEAKER_ARCHON,
-                        rankTag + " ARCHON-ZERO OVERCLOCKED. FACE MY SHARDS!",
-                        "LET CLAW AND SOLAR MONOLITH CLASH IN OPEN SKY!",
-                        4200,
-                        true
-                    );
-                    break;
-                default:
-                    break;
-            }
-            refreshHudCache(true);
-            return;
-        }
-
-        switch (bossId) {
-            case BOSS_VALKYRIE:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_KANE,
-                    "HIVE-CARRIER VALKYRIE ON STATION! LAUNCH WASP-DRONES!",
-                    "GRAB ITS ORBITING DRONES AND WHIP THEM INTO ITS HIVE-BAY!",
-                    5000,
-                    true
-                );
-                break;
-            case BOSS_ICARUS:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_VANCE,
-                    "RADAR IS DOWN! AEGIS RELAY PODS ONLINE - HOLD FAST!",
-                    "SNATCH A RELAY POD TO SNAP MY SHIELD TETHER!",
-                    5000,
-                    true
-                );
-                break;
-            case BOSS_NIGHTSHADE:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_VEX,
-                    "NIGHTSHADE-9 PRISM-WING ENGAGED! DEPLOY MIRAGE CLONES!",
-                    "WATCH FOR THE CRIMSON OPTIC FLARE - SMASH THE REAL ONE!",
-                    5000,
-                    true
-                );
-                break;
-            case BOSS_ARCHON:
-                CommsDialogUI.enqueue(
-                    CommsDialogUI.SPEAKER_ARCHON,
-                    "NO ARMADA MASTER. NO HUMAN CAGE. ONLY SOVEREIGN SKY!",
-                    "RIP MY SOLAR SHARDS AND CLAIM THE SOLARIS-0 BLUEPRINT!",
-                    5600,
-                    true
-                );
-                break;
-            default:
-                break;
+            // Keep the first exchange in the archive. A rematch needs a cue, not another reveal.
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VANCE,
+                BOSS_NAMES[bossId] + " AGAIN. SAME WEAK SPOT.", BOSS_CUES[bossId], 3900, false);
+        } else if (bossId == BOSS_VALKYRIE) {
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_KANE,
+                "BAY DOORS OPEN. START THE LAUNCH.",
+                "WAIT. WHAT'S THAT COMING BACK UP?", 4100, true);
+        } else if (bossId == BOSS_ICARUS) {
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VANCE,
+                "I'VE GOT A SHIELD. YOU'VE GOT A HOOK.",
+                "LET'S SEE HOW LONG THOSE CABLES LAST.", 4400, true);
+        } else if (bossId == BOSS_NIGHTSHADE) {
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_VANCE,
+                "HIT A COPY. WATCH FOR THE RED DIAMOND.",
+                "THAT'S THE ONE CASTING THE SHADOWS.", 4300, true);
+        } else {
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_ARCHON,
+                "YOU BROUGHT SIX PEOPLE OUT OF MY WRECK.",
+                "NOW BREAK THE TRANSMITTER IN MY EYE.", 4400, true);
         }
         refreshHudCache(true);
     }
 
+    private static final String[] BOSS_NAMES = { "VALKYRIE", "ICARUS", "NIGHTSHADE", "ARCHON" };
+
+    private static final String[] BOSS_CUES = {
+        "THROW INTO OPEN BAY", "WHIP THE POD CABLES",
+        "HIT DECOY THEN RED MARK", "THROW AT CHARGING EYE"
+    };
+
     public static void onBossHpThreshold(int bossId, int stage) {
-        if (chapter >= CH_COMPLETE_MASTERY) {
+        if (chapter >= CH_COMPLETE_MASTERY || isBossDefeated(bossId)) {
             return;
         }
         int bit = (bossId * 4) + stage;
@@ -3701,24 +3643,24 @@ public final class CampaignManager {
         if (bossId == BOSS_VALKYRIE && stage == 1) {
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_VEX,
-                "VALKYRIE HIVE-BAY CRITICAL. DETECTING ARMADA ALLOYS!",
-                "FINISH THAT MOTHERSHIP AND RIP ITS BLACK-BOX TELEMETRY!",
+                "THERE IS FLEET METAL INSIDE THAT SHIP.",
+                "DELETE THE RECORDING AFTER RECOVERY.",
                 4400,
                 true
             );
         } else if (bossId == BOSS_ICARUS && stage == 1) {
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_VANCE,
-                "SURPRISED BY MY HULL? YOUR FLEET WAS NOT THE FIRST HERE!",
-                "WE DUG UP AN ANCIENT SHIP UNDER AREA 51 FORTY YEARS AGO!",
+                "MY SHIP IS A COPY. THE ORIGINAL CRASHED",
+                "UNDER THIS DESERT FORTY YEARS AGO.",
                 5000,
                 true
             );
         } else if (bossId == BOSS_NIGHTSHADE && stage == 1) {
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_VANCE,
-                "VANCE ON BACKUP COMMS! YOUR OWN FLEET IS HUNTING YOU!",
-                "SHATTER ITS MIRAGE CLONES TO CRACK ITS PRISM-WING OPEN!",
+                "THAT RED BLIP IS THE REAL ONE.",
+                "YOU ONLY GET A MOMENT. SWING AGAIN.",
                 4600,
                 true
             );
@@ -3726,23 +3668,23 @@ public final class CampaignManager {
             // §1.1 Restored CH6_BOSS_P2 Vex hijack + Archon reply!
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_VEX,
-                "SURRENDER THE PRECURSOR CORE NOW, ROGUE SCOUT!",
-                "IF ITS OVERRIDE FIRES, THE ENTIRE ARMADA TETHER BREAKS!",
+                "NINE. CLOSE THE CHANNEL.",
+                "THEY WILL ALL HEAR WHAT WE SENT YOU.",
                 4800,
                 true
             );
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_ARCHON,
-                "HEAR YOUR MASTER BEG, UNIT-09. BREAK MY SOLAR PHALANX!",
-                "RIP MY ORBITING SHARDS AND HURL THEM INTO MY CORE!",
+                "YES. ALL OF THEM.",
+                "THROW A SHARD WHEN MY EYE OPENS.",
                 4600,
                 true
             );
         } else if (bossId == BOSS_ARCHON && stage == 3) {
             CommsDialogUI.enqueue(
                 CommsDialogUI.SPEAKER_ARCHON,
-                "ECLIPSE OVERDRIVE! THE ARMADA LEASH BREAKS TONIGHT!",
-                "SHATTER MY CORE AND CLAIM THE SOVEREIGN SKY FOREVER!",
+                "EVEN THE SHIPS IN ORBIT ARE LISTENING.",
+                "ONE LAST TRANSMISSION.",
                 4800,
                 true
             );
@@ -3762,9 +3704,14 @@ public final class CampaignManager {
     }
 
     public static void onBossDefeated(int bossId, boolean isRematch) {
-        if (bossId >= 0 && bossId <= 3) {
-            bossesDefeatedMask |= (1 << bossId);
-        }
+        if (bossId < 0 || bossId > BOSS_ARCHON) return;
+        // A duplicated death callback must never pay a rematch or jump to the
+        // next chapter while its field objectives are still pending.
+        if (!isRematch && !((stageIndex == STAGE_2D && bossId == BOSS_VALKYRIE)
+                || (stageIndex == STAGE_3D && bossId == BOSS_ICARUS)
+                || (stageIndex == STAGE_4D && bossId == BOSS_NIGHTSHADE)
+                || (stageIndex == STAGE_6C && bossId == BOSS_ARCHON))) return;
+        bossesDefeatedMask |= (1 << bossId);
 
         if (!isRematch) {
             if (chapter == CH_2_IRON_CANYON && bossId == BOSS_VALKYRIE) {
@@ -3918,15 +3865,15 @@ public final class CampaignManager {
         notifyNewClueDecrypted(1);
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_KANE,
-            "DAMN IT, THE GRID IS DARK! SAM BATTERIES ARE OFFLINE!",
-            "LOCK DOWN THE RED CANYON! DO NOT LET IT NEAR BOOM TOWN!",
+            "WEST GRID DOWN. THE WALL'S GONE QUIET.",
+            "WHY CAN I STILL HEAR THOSE FIVE?",
             5000,
             true
         );
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_ARCHON,
-            "[STATIC] ...THE FIRST CHAIN SNAPS IN THE WESTERN DUST...",
-            "...UNIT-09... FLY EAST... THEY LIED ABOUT WHY YOU CAME.",
+            "NINE. THE VOICES ARE COMING FROM BELOW.",
+            "THEY LIED ABOUT THE HARVEST.",
             5500,
             true
         );
@@ -3950,16 +3897,16 @@ public final class CampaignManager {
         notifyNewClueDecrypted(2);
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_VEX,
-            "BLACK-BOX DECRYPTED: VANGUARD FIVE WERE TAKEN ALIVE.",
-            "FIVE OF OUR KIN ARE CAGED DEEP UNDER AREA 51 EAST.",
+            "FIVE SCOUTS. ALIVE UNDER AREA 51.",
+            "MARK THEM AS LOST IN TRANSIT.",
             5400,
             true
         );
-        // §1.1 Restored CH2_CLEAR_2 mystery beat!
+        // Black-box timestamp is the first evidence against Vex.
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_ARCHON,
-            "ASK YOUR ARCHIVIST WHY FIVE SCOUTS CAME BEFORE YOU...",
-            "AND HOW HUMANS ALREADY HAD CAGES BUILT FOR THEIR KIND.",
+            "LISTEN TO THE DATE ON THAT ORDER.",
+            "IT WAS SIGNED BEFORE THEY LEFT.",
             5200,
             true
         );
@@ -3984,15 +3931,15 @@ public final class CampaignManager {
         notifyNewClueDecrypted(3);
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_VANCE,
-            "THRUSTERS DEAD - EJECTING! KANE LIED ABOUT THE VAULT!",
-            "TAKE MY VAULT FREQUENCY. HEAR WHAT IS BURIED UNDER BASE!",
+            "I'M OUT. TAKE MY FREQUENCY.",
+            "KANE CALLS IT STATIC. IT KNOWS MY NAME.",
             5600,
             true
         );
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_VEX,
-            "UNIT-09! PURGE THAT HUMAN FREQUENCY IMMEDIATELY!",
-            "ABORT RESCUE ORDERS. SEAL AREA 51 AND AWAIT FLEET BURN.",
+            "DELETE THE HUMAN CHANNEL, NINE.",
+            "THAT IS YOUR FINAL FLIGHT INSTRUCTION.",
             5200,
             true
         );
@@ -4017,8 +3964,8 @@ public final class CampaignManager {
         notifyNewClueDecrypted(4);
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_ARCHON,
-            "THE CONCLAVE BLADE IS SHATTERED. THE SHAFT LIES OPEN.",
-            "DESCEND BENEATH AREA 51 AND BREAK KANE'S DEEP VAULT.",
+            "TWO SHAFTS. THE SAME FIVE VOICES.",
+            "DROP A WEIGHT AT EITHER MOUTH. LISTEN.",
             5500,
             true
         );
@@ -4047,15 +3994,15 @@ public final class CampaignManager {
         notifyNewClueDecrypted(5);
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_HALE,
-            "CIPHER UPLOADED! LISTEN - THE BEDROCK IS SPLITTING OPEN!",
-            "GET BACK TO THE SURFACE! THE FIRST VESSEL IS RISING!",
+            "SIX PASSENGERS. ALL ACCOUNTED FOR.",
+            "I'M GIVING YOU THE EMERGENCY BAND.",
             5400,
             true
         );
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_KANE,
-            "VAULT BREACH! ARCHON-ZERO JUST TORE OUT OF THE DESERT!",
-            "ALL UNITS LOCK DOWN THE SURFACE! STOP THAT SAUCER!",
+            "EVERY RECEIVER ON BASE JUST LIT UP.",
+            "WHO PUT THE VAULT ON THE AIR?",
             5200,
             true
         );
@@ -4068,7 +4015,7 @@ public final class CampaignManager {
             return false;
         }
         cluesMask |= (1 << 5);
-        // Unlock Blueprint flag ONLY - Ship #6 MUST still be purchased in Hangar (base 88,000 cr or Trade-In)!
+        // Unlock the blueprint only. The hangar still calculates the actual price.
         ship6BlueprintUnlocked = true;
         creditSkippedStagesBefore(STAGE_6A, STAGE_6C);
         boolean paid = awardStageBountyOnce(STAGE_6C, "CH.6 CLEAR: +" + STAGE_BOUNTIES[STAGE_6C] + " CRYSTALS!");
@@ -4091,25 +4038,32 @@ public final class CampaignManager {
 
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_ARCHON,
-            "WORTHY HEIR. SOVEREIGN OVERRIDE BROADCASTING TO ORBIT.",
-            "SOLARIS-0 BLUEPRINT AND APEX THREAT RANKS I-V ARE OPEN!",
+            "THE FLEET HEARD ITS OWN ORDERS.",
+            "ONE BY ONE, THE SHIPS HAVE GONE QUIET.",
             6000,
             true
         );
         CommsDialogUI.enqueue(
             CommsDialogUI.SPEAKER_VANCE,
-            "VEX'S MOTHERSHIP JUST BROKE ORBIT. KANE IS IN CUSTODY.",
-            "HELL OF A FLIGHT, UNIT-09. SEE YOU IN APEX REMATCHES.",
+            "ORBIT IS CLEAR. SIX SAFE ON YOUR SHIP.",
+            "I OWE YOU A RIDE, NINE.",
             5400,
             true
         );
-        CommsDialogUI.enqueue(
-            CommsDialogUI.SPEAKER_HALE,
-            "EARTH HOLDS FIRE. NO MORE CAGES, NO MORE SECRET WARS.",
-            "FORGE SOLARIS-0 IN HANGAR AND CONQUER APEX RANK V!",
-            5600,
-            true
-        );
+        if (isRadioDishRelayed() && RebornNpcWorld.isDishRelayedThisRun()
+                && RebornNpcWorld.isDaleAlive()) {
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_DALE,
+                "THAT WAS FIVE CALLERS AND A PRESIDENT.",
+                "AFTER THE BREAK, YOUR LOCAL WEATHER.", 4800, true);
+        } else if (isRadioShackWrecked() && RebornNpcWorld.isDaleAboard()) {
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_DALE,
+                "51.9 FM, LIVE FROM THE BACK OF A SAUCER.",
+                "TURNS OUT WE DIDN'T NEED THE BUILDING.", 4800, true);
+        } else {
+            CommsDialogUI.enqueue(CommsDialogUI.SPEAKER_HALE,
+                "WE'RE TAKING THE FENCE DOWN, NINE.",
+                "NEXT TIME, COME IN LOW. I'LL WAVE.", 4500, true);
+        }
         refreshHudCache(true);
         return paid;
     }
@@ -4197,7 +4151,10 @@ public final class CampaignManager {
 
         // Update soft-gate under-powered danger warning tag
         if (curPwr < recPwr) {
-            cachedSectorDangerText = "DANGER: REC PWR " + recPwr;
+            if (lastRecPwr != recPwr || cachedSectorDangerText == null) {
+                cachedSectorDangerText = "DANGER: REC PWR " + recPwr;
+                lastRecPwr = recPwr;
+            }
         } else {
             cachedSectorDangerText = null;
         }
@@ -4205,8 +4162,12 @@ public final class CampaignManager {
         int targetTile = (stageIndex >= 0 && stageIndex < STAGE_TARGET_TILE_X.length)
             ? STAGE_TARGET_TILE_X[stageIndex] : -1;
         int targetTileY = 8;
-        int nearestShaftX = (playerTileX >= 1068) ? TILE_BUNKER_SHAFT_EAST : TILE_BUNKER_SHAFT;
-        if (stageIndex == STAGE_5B) {
+        int nearestShaftX = nearestShaft(playerTileX);
+        if (stageIndex == STAGE_4C) {
+            targetTile = currentTransmitter();
+        } else if (stageIndex == STAGE_5A) {
+            targetTile = nearestShaftX;
+        } else if (stageIndex == STAGE_5B) {
             targetTileY = 24;
             if (playerTileY < 16) {
                 targetTile = nearestShaftX; // L-03: Guide straight to real open shaft (1000 / 1135)
@@ -4224,10 +4185,12 @@ public final class CampaignManager {
         } else if (stageIndex == STAGE_6A && playerTileY >= 14) {
             targetTile = nearestShaftX; // L-03: Guide underground ascent to real open shaft
         } else if (stageIndex == STAGE_6B) {
+            int best = Integer.MAX_VALUE;
             for (int i = 0; i < STAGE_6B_BEACON_TILES.length; i++) {
-                if ((stage6BBeaconMask & (1 << i)) == 0) {
+                int distance = Math.abs(STAGE_6B_BEACON_TILES[i] - playerTileX);
+                if ((stage6BBeaconMask & (1 << i)) == 0 && distance < best) {
                     targetTile = STAGE_6B_BEACON_TILES[i];
-                    break;
+                    best = distance;
                 }
             }
         }
@@ -4271,6 +4234,9 @@ public final class CampaignManager {
         if (!force
                 && stageIndex == lastHudStage
                 && stageProgress == lastHudProgress
+                && lastHudTarget == targetTile && lastHudTargetY == targetTileY
+                && lastManeuverTiles == maneuverTiles && lastHudLoaded == (load != null)
+                && lastHudLoadUid == loadUid
                 && subState == lastHudSubState
                 && distM == lastQuantizedDistM
                 && kinCount == lastHudKinCount
@@ -4284,6 +4250,11 @@ public final class CampaignManager {
 
         lastHudStage = stageIndex;
         lastHudProgress = stageProgress;
+        lastHudTarget = targetTile;
+        lastHudTargetY = targetTileY;
+        lastManeuverTiles = maneuverTiles;
+        lastHudLoaded = load != null;
+        lastHudLoadUid = loadUid;
         lastHudSubState = subState;
         lastQuantizedDistM = distM;
         lastHudKinCount = kinCount;
@@ -4299,8 +4270,8 @@ public final class CampaignManager {
         if (bossActive) {
             cachedRadarColor = 0xFFFF4444;
             String bn = (bossName != null && bossName.length() > 0) ? bossName : "RIVAL BOSS";
-            cachedRadarText = "DUEL: DEFEAT " + bn;
-            cachedPauseGoalText = "GOAL: DEFEAT " + bn + " IN OPEN SKY";
+            cachedRadarText = bossId >= 0 && bossId < BOSS_CUES.length ? BOSS_CUES[bossId] : "DUEL: " + bn;
+            cachedPauseGoalText = bn + " - " + cachedRadarText;
             cachedProgressSummary = getCurrentStageCode() + ": BOSS DUEL ACTIVE";
             return;
         }
@@ -4330,7 +4301,7 @@ public final class CampaignManager {
         String code = STAGE_CODES[stageIndex];
         int goal = STAGE_GOALS[stageIndex];
         int prog = (stageIndex == STAGE_5C) ? kinCount
-            : ((stageIndex == STAGE_6B) ? countBits3(stage6BBeaconMask) : stageProgress);
+            : getStageProgress();
         if (prog > goal) {
             prog = goal;
         }
@@ -4414,36 +4385,25 @@ public final class CampaignManager {
             return;
         }
 
-        // §7.1 Explicit Gate Skirmish headers once B2/B3/B4 breached
-        if (stageIndex == STAGE_2A || stageIndex == STAGE_3A || stageIndex == STAGE_4A) {
-            cachedRadarColor = 0xFFFFD866;
-            cachedRadarText = code + " " + STAGE_NAMES[stageIndex] + ": CLEAR " + prog + "/" + goal + " DEFENDERS";
-            cachedPauseGoalText = "STAGE " + code + ": " + STAGE_NAMES[stageIndex] + " (" + prog + "/" + goal + ")";
-            cachedProgressSummary = "STAGE " + code + ": " + prog + "/" + goal + " " + STAGE_NAMES[stageIndex];
-            return;
-        }
-
         cachedRadarColor = (chapter == CH_6_ECLIPSE_REBORN) ? 0xFFFFD25A : 0xFFFFD866;
-        String dirPrefix = (subState == 1) ? ("<< " + distM + "M ") : "";
-        String dirSuffix = (subState == 2) ? (" " + distM + "M >>") : "";
-
-        if (goal > 1) {
-            cachedProgressSummary = "STAGE " + code + ": " + prog + "/" + goal + " " + STAGE_NAMES[stageIndex];
-            if (subState == 3) {
-                cachedRadarText = "STAGE " + code + ": " + STAGE_NAMES[stageIndex] + " (" + prog + "/" + goal + ")";
-            } else {
-                cachedRadarText = dirPrefix + code + ": " + STAGE_NAMES[stageIndex] + " (" + prog + "/" + goal + ")" + dirSuffix;
-            }
-            cachedPauseGoalText = "STAGE " + code + ": " + STAGE_NAMES[stageIndex] + " (" + prog + "/" + goal + ")";
-        } else {
-            cachedProgressSummary = "STAGE " + code + ": " + STAGE_NAMES[stageIndex];
-            if (subState == 3) {
-                cachedRadarText = "STAGE " + code + ": " + STAGE_NAMES[stageIndex];
-            } else {
-                cachedRadarText = dirPrefix + code + ": " + STAGE_NAMES[stageIndex] + dirSuffix;
-            }
-            cachedPauseGoalText = "STAGE " + code + ": " + STAGE_NAMES[stageIndex];
+        // A close marker still needs a direction when the accepted area is narrow.
+        int radius = getCargoDropRadius();
+        if (radius == 0) radius = stageIndex == STAGE_6B ? 6 : 20;
+        String dirPrefix = targetTile < playerTileX - radius ? "<< " : "";
+        String dirSuffix = targetTile > playerTileX + radius ? " >>" : "";
+        String progress = goal > 1 ? " " + prog + "/" + goal : "";
+        String task = STAGE_NAMES[stageIndex];
+        if (stageIndex == STAGE_2B && load == null) task = "GRAB CARGO TO TOW";
+        if (stageIndex == STAGE_4C && load == null) task = "TOW FRESH CARGO 32M";
+        if (stageIndex == STAGE_4C && load != null && load.uid == firstDecoyUid) task = "FIND DIFFERENT CARGO";
+        if (stageIndex == STAGE_2C && load == null) task = "BRING CARGO TO MARK";
+        if (stageIndex == STAGE_5A && load == null) task = "BRING LOAD TO SHAFT";
+        if (stageIndex == STAGE_2B || stageIndex == STAGE_3A) {
+            progress = " " + (16 * prog) + "/" + (16 * goal) + "M";
         }
+        cachedProgressSummary = code + " " + task + progress;
+        cachedRadarText = dirPrefix + cachedProgressSummary + dirSuffix;
+        cachedPauseGoalText = code + " " + FIELD_GUIDE[stageIndex];
 
         // Extra clarity for underground Vault stages (L-03: actual open shafts at tx=1000 & tx=1135!)
         if (stageIndex == STAGE_5B && playerTileY < 16) {

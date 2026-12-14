@@ -1178,6 +1178,13 @@ public class RebornShipSystems extends MissileWeapon {
         if (obj == null) {
             return;
         }
+        // A caught projectile is cargo again, not a live crater/flak projectile.
+        // Clear every old record so grabbing it cannot trigger a stale impact.
+        for (int i = 0; i < MAX_THROWN; i++) {
+            if (thrownObjs[i] == obj) {
+                clearThrownSlot(i);
+            }
+        }
         notifyOpsClawGrabSafe(obj);
         if (ShipBridge.getCurrentShip() == SHIP_MUSTAX && ShipBridge.isVehicleForMustax(obj) && obj.numHitsToDestroy > 0) {
             int idHash = System.identityHashCode(obj);
@@ -1266,8 +1273,10 @@ public class RebornShipSystems extends MissileWeapon {
             int speed = VecMath.len2d(obj.fpVel);
             notifyOpsClawReleaseSafe(obj, speed);
             int magPips = ShipBridge.getStatPipsBought(ship, 2);
-            boolean craterArmed = (ship == SHIP_TALONATOR && obj.fpMass >= 131072)
-                || (magPips >= 3 && obj.fpMass >= 98304); // Magnet Lv.3+: ANY ship throwing mass >= 1.5!
+            // A heavy cargo drop is not a slam until it carries real momentum.
+            boolean craterArmed = speed >= BARRIER_OVERLOAD_MIN_SPEED
+                && ((ship == SHIP_TALONATOR && obj.fpMass >= 131072)
+                || (magPips >= 3 && obj.fpMass >= 98304));
             registerThrownWithTalonAssist(obj, speed, craterArmed, ship == SHIP_TALONATOR);
 
             // v8 Barrier Overload: fast claw-thrown projectile (>= 18 m/s) can overload nearby locked barriers!
@@ -1322,7 +1331,10 @@ public class RebornShipSystems extends MissileWeapon {
 
     private static void registerThrownObject(GameObj obj, int initialSpeed, boolean craterArmed,
             boolean flakHoming, int flakTimerFp, GameObj flakTarget, boolean flakBossAim, boolean fromModule) {
-        int slot = 0;
+        // Prefer the object's existing record over ANY earlier hole in the ring.
+        int slot = -1;
+        int firstFree = -1;
+        int oldest = 0;
         int minTtl = Integer.MAX_VALUE;
         for (int i = 0; i < MAX_THROWN; i++) {
             if (thrownObjs[i] == obj) {
@@ -1330,14 +1342,13 @@ public class RebornShipSystems extends MissileWeapon {
                 break;
             }
             if (thrownObjs[i] == null || thrownObjs[i].deleted || thrownTtl[i] <= 0) {
-                slot = i;
-                break;
-            }
-            if (thrownTtl[i] < minTtl) {
+                if (firstFree < 0) firstFree = i;
+            } else if (thrownTtl[i] < minTtl) {
                 minTtl = thrownTtl[i];
-                slot = i;
+                oldest = i;
             }
         }
+        if (slot < 0) slot = firstFree >= 0 ? firstFree : oldest;
         thrownObjs[slot] = obj;
         thrownTtl[slot] = 262144; // 4.0s throw attribution window
         thrownLastSpeed[slot] = initialSpeed;
@@ -1839,7 +1850,8 @@ public class RebornShipSystems extends MissileWeapon {
         // 2) Near any recently claw-thrown object
         for (int i = 0; i < MAX_THROWN; i++) {
             GameObj t = thrownObjs[i];
-            if (t != null && thrownTtl[i] > 0 && !thrownFromModule[i] && t.fpPos != null) {
+            if (t != null && thrownTtl[i] > 0 && !thrownFromModule[i] && !isPlayerCargo(t)
+                    && thrownLastSpeed[i] >= 524288 && t.fpPos != null) {
                 int dx = fpPos[0] - t.fpPos[0];
                 int dy = fpPos[1] - t.fpPos[1];
                 if (dx < 0) {
@@ -2436,15 +2448,20 @@ public class RebornShipSystems extends MissileWeapon {
             if (obj == null) {
                 continue;
             }
+            if (isPlayerCargo(obj)) {
+                clearThrownSlot(i);
+                continue;
+            }
             thrownTtl[i] -= dt;
             if (thrownTtl[i] <= 0) {
                 clearThrownSlot(i);
                 continue;
             }
             if (obj.deleted) {
-                if (thrownCraterArmed[i] && obj.fpPos != null) {
+                if (thrownCraterArmed[i] && obj.fpPos != null
+                        && thrownLastSpeed[i] >= BARRIER_OVERLOAD_MIN_SPEED) {
                     int magPips = ShipBridge.getStatPipsBought(ship, 2);
-                    triggerHeavyCraterSlam(obj.fpPos, ship == SHIP_TALONATOR, magPips >= 3);
+                    triggerTrackedCrater(i, obj.fpPos, ship == SHIP_TALONATOR, magPips >= 3);
                 }
                 clearThrownSlot(i);
                 continue;
@@ -2535,7 +2552,7 @@ public class RebornShipSystems extends MissileWeapon {
             if (thrownCraterArmed[i] && prevSpeed > 1179648 && curSpeed < ((prevSpeed * 45) / 100)) {
                 thrownCraterArmed[i] = false;
                 int magPips = ShipBridge.getStatPipsBought(ship, 2);
-                triggerHeavyCraterSlam(obj.fpPos, ship == SHIP_TALONATOR, magPips >= 3);
+                triggerTrackedCrater(i, obj.fpPos, ship == SHIP_TALONATOR, magPips >= 3);
             }
 
             // P1-05 + v9 [C-01]: Tag enemies near thrown objects, Hornet AIR SNIPE, AND fast thrown hits on ObjFighterJet!
@@ -2600,6 +2617,16 @@ public class RebornShipSystems extends MissileWeapon {
         }
     }
 
+    private static void triggerTrackedCrater(int slot, int[] pos, boolean isTalonator, boolean magLv3) {
+        boolean prev = isModuleDamaging;
+        isModuleDamaging = prev || thrownFromModule[slot];
+        try {
+            triggerHeavyCraterSlam(pos, isTalonator, magLv3);
+        } finally {
+            isModuleDamaging = prev;
+        }
+    }
+
     private static void clearThrownSlot(int i) {
         thrownObjs[i] = null;
         thrownTtl[i] = 0;
@@ -2610,6 +2637,16 @@ public class RebornShipSystems extends MissileWeapon {
         thrownFlakTarget[i] = null;
         thrownFlakBossAim[i] = false;
         thrownFromModule[i] = false;
+    }
+
+    private static boolean isMovingClawThrow(GameObj obj) {
+        for (int i = 0; i < MAX_THROWN; i++) {
+            if (thrownObjs[i] == obj && thrownTtl[i] > 0 && !thrownFromModule[i]
+                    && thrownLastSpeed[i] >= 524288) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean isObjectFlakArmed(GameObj obj) {
@@ -3053,7 +3090,7 @@ public class RebornShipSystems extends MissileWeapon {
                 int n = v.size();
                 for (int i = 0; i < n; i++) {
                     GameObj obj = (GameObj) v.elementAt(i);
-                    if (obj == null || obj.deleted || obj == GameLogic.player || obj.fpPos == null || obj.isAbductionTarget) {
+                    if (obj == null || obj.deleted || obj == GameLogic.player || obj.fpPos == null || isPlayerCargo(obj) || obj.isAbductionTarget) {
                         continue;
                     }
                     int dx = obj.fpPos[0] - empOrigin[0];
@@ -3152,7 +3189,7 @@ public class RebornShipSystems extends MissileWeapon {
                 continue;
             }
             stunnedTimers[i] -= dt;
-            if (obj.deleted || stunnedTimers[i] <= 0) {
+            if (obj.deleted || isPlayerCargo(obj) || stunnedTimers[i] <= 0) {
                 stunnedObjs[i] = null;
                 stunnedTimers[i] = 0;
                 continue;
@@ -3179,7 +3216,7 @@ public class RebornShipSystems extends MissileWeapon {
                     int n = v.size();
                     for (int i = 0; i < n; i++) {
                         GameObj obj = (GameObj) v.elementAt(i);
-                        if (obj == null || obj.deleted || obj == GameLogic.player || obj.fpPos == null || obj.isAbductionTarget) {
+                        if (obj == null || obj.deleted || obj == GameLogic.player || obj.fpPos == null || isPlayerCargo(obj) || obj.isAbductionTarget) {
                             continue;
                         }
                         int dx = obj.fpPos[0] - pulseOrigin[0];
@@ -3191,6 +3228,10 @@ public class RebornShipSystems extends MissileWeapon {
                         tmpPos[1] = dy;
                         int dist = VecMath.len2d(tmpPos);
                         if (dist > PULSE_MAX_RADIUS) {
+                            continue;
+                        }
+                        // Don't rewrite a manual throw while it is airborne.
+                        if (isMovingClawThrow(obj)) {
                             continue;
                         }
                         // v5: Launch throwable cars/trucks/drums/boulders INTACT (-30 m/s, 0 self-damage!) for aerial claw catches!
@@ -3408,7 +3449,7 @@ public class RebornShipSystems extends MissileWeapon {
                 int hijackUid = (player.uid != 0) ? player.uid : -101;
                 for (int i = 0; i < n; i++) {
                     GameObj obj = (GameObj) v.elementAt(i);
-                    if (obj == null || obj.deleted || obj == player || obj.fpPos == null) {
+                    if (obj == null || obj.deleted || obj == player || isPlayerCargo(obj) || obj.fpPos == null) {
                         continue;
                     }
 
@@ -3455,6 +3496,7 @@ public class RebornShipSystems extends MissileWeapon {
                             && obj.collideType == 3 && (obj.objType == 4 || obj.objType == 2)
                             && obj.fpVel != null && !ShipBridge.isBossProxySafe(obj)
                             && !isInVortexPulled(obj) && !isObjectFlakArmed(obj)
+                            && !isMovingClawThrow(obj)
                             && isWithinRange(vortexCenter, obj.fpPos, VORTEX_PULL_RADIUS)) {
                         int idx = vortexPulledCount++;
                         vortexPulledObjs[idx] = obj;
@@ -3564,7 +3606,7 @@ public class RebornShipSystems extends MissileWeapon {
             for (int i = 0; i < vortexPulledCount; i++) {
                 GameObj obj = vortexPulledObjs[i];
                 vortexPulledObjs[i] = null;
-                if (obj == null || obj.deleted || obj.fpPos == null || obj.fpVel == null) {
+                if (obj == null || obj.deleted || isPlayerCargo(obj) || obj.fpPos == null || obj.fpVel == null) {
                     continue;
                 }
                 if (airFinishTarget != null || bossFinishAim != null) {
@@ -3604,7 +3646,7 @@ public class RebornShipSystems extends MissileWeapon {
                     int n = v.size();
                     for (int i = 0; i < n; i++) {
                         GameObj obj = (GameObj) v.elementAt(i);
-                        if (obj == null || obj.deleted || obj == player || obj.fpPos == null || obj.isAbductionTarget) {
+                        if (obj == null || obj.deleted || obj == player || isPlayerCargo(obj) || obj.fpPos == null || obj.isAbductionTarget) {
                             continue;
                         }
                         if (obj.objType == 8 || obj.objType == 9) {
@@ -3962,7 +4004,7 @@ public class RebornShipSystems extends MissileWeapon {
         int bestDist = Integer.MAX_VALUE;
         for (int i = 0; i < n; i++) {
             GameObj obj = (GameObj) v.elementAt(i);
-            if (obj == null || obj.deleted || obj == player || obj.fpPos == null || obj.isAbductionTarget) {
+            if (obj == null || obj.deleted || obj == player || isPlayerCargo(obj) || obj.fpPos == null || obj.isAbductionTarget) {
                 continue;
             }
             if (obj.objClass != 14 && obj.objClass != 28 && obj.objType != 2) {
@@ -3999,12 +4041,20 @@ public class RebornShipSystems extends MissileWeapon {
     /** v9 §7.3: Safe zero-alloc RebornOps hooks for Delivery/Precision-Throw Ops & Ability-Gated Secrets! */
     private static void notifyOpsClawGrabSafe(GameObj obj) {
         try {
+            CampaignManager.onCargoGrab(obj);
+        } catch (Throwable ignored) {
+        }
+        try {
             RebornOps.onClawGrab(obj);
         } catch (Throwable ignored) {
         }
     }
 
     private static void notifyOpsClawReleaseSafe(GameObj obj, int speedFp) {
+        try {
+            CampaignManager.onCargoRelease(obj, speedFp);
+        } catch (Throwable ignored) {
+        }
         try {
             RebornOps.onClawRelease(obj, speedFp);
         } catch (Throwable ignored) {
@@ -4235,7 +4285,7 @@ public class RebornShipSystems extends MissileWeapon {
         int bestScore = Integer.MAX_VALUE;
         for (int i = 0; i < n; i++) {
             GameObj obj = (GameObj) v.elementAt(i);
-            if (obj == null || obj.deleted || obj == GameLogic.player || obj.isAbductionTarget || obj.fpPos == null) {
+            if (obj == null || obj.deleted || obj == GameLogic.player || isPlayerCargo(obj) || obj.isAbductionTarget || obj.fpPos == null) {
                 continue;
             }
             boolean isAir = (obj.objType == 8 && ShipBridge.isHelicopterAlive(obj)) || ShipBridge.isPlaneAlive(obj);
@@ -4421,7 +4471,7 @@ public class RebornShipSystems extends MissileWeapon {
                 int n = v.size();
                 for (int i = 0; i < n; i++) {
                     GameObj obj = (GameObj) v.elementAt(i);
-                    if (obj == null || obj.deleted || obj == GameLogic.player || obj.fpPos == null || obj.isAbductionTarget) {
+                    if (obj == null || obj.deleted || obj == GameLogic.player || obj.fpPos == null || isPlayerCargo(obj) || obj.isAbductionTarget) {
                         continue;
                     }
                     if (!isPointNearSegment(obj.fpPos, beamStart, beamEnd, BEAM_HIT_RADIUS)) {
@@ -4469,8 +4519,12 @@ public class RebornShipSystems extends MissileWeapon {
     // ENEMY TARGETING & DAMAGE HELPERS
     // =========================================================================
 
+    private static boolean isPlayerCargo(GameObj obj) {
+        return GameLogic.player != null && GameLogic.player.grabbedObj == obj;
+    }
+
     private static void applyHitsToEnemy(GameObj obj, int hits, int[] hitPos) {
-        if (obj == null || obj.deleted || obj.isAbductionTarget || hits <= 0) {
+        if (obj == null || obj.deleted || isPlayerCargo(obj) || obj.isAbductionTarget || hits <= 0) {
             return;
         }
         if (isModuleDamaging) {
@@ -4492,7 +4546,7 @@ public class RebornShipSystems extends MissileWeapon {
         int bestScore = Integer.MAX_VALUE;
         for (int i = 0; i < n; i++) {
             GameObj obj = (GameObj) v.elementAt(i);
-            if (obj == null || obj.deleted || obj == GameLogic.player || obj.isAbductionTarget || obj.fpPos == null) {
+            if (obj == null || obj.deleted || obj == GameLogic.player || isPlayerCargo(obj) || obj.isAbductionTarget || obj.fpPos == null) {
                 continue;
             }
             boolean isAir = (obj.objType == 8 && ShipBridge.isHelicopterAlive(obj)) || ShipBridge.isPlaneAlive(obj);
@@ -4541,7 +4595,7 @@ public class RebornShipSystems extends MissileWeapon {
         int n = v.size();
         for (int i = 0; i < n; i++) {
             GameObj obj = (GameObj) v.elementAt(i);
-            if (obj == null || obj.deleted || obj == GameLogic.player || obj.isAbductionTarget || obj.fpPos == null) {
+            if (obj == null || obj.deleted || obj == GameLogic.player || isPlayerCargo(obj) || obj.isAbductionTarget || obj.fpPos == null) {
                 continue;
             }
             if (!isHittableEnemyForProjectile(obj)) {
@@ -4570,9 +4624,13 @@ public class RebornShipSystems extends MissileWeapon {
         int maxY = (segA[1] > segB[1] ? segA[1] : segB[1]) + radius;
         Vector v = GameLogic.world.vecObjectList;
         int n = v.size();
+        GameObj first = null;
+        long firstProjection = Long.MAX_VALUE;
+        long sx = (long) segB[0] - segA[0];
+        long sy = (long) segB[1] - segA[1];
         for (int i = 0; i < n; i++) {
             GameObj obj = (GameObj) v.elementAt(i);
-            if (obj == null || obj.deleted || obj == GameLogic.player || obj.isAbductionTarget || obj.fpPos == null) {
+            if (obj == null || obj.deleted || obj == GameLogic.player || isPlayerCargo(obj) || obj.isAbductionTarget || obj.fpPos == null) {
                 continue;
             }
             if (!isHittableEnemyForProjectile(obj)) {
@@ -4584,10 +4642,14 @@ public class RebornShipSystems extends MissileWeapon {
                 continue;
             }
             if (isPointNearSegment(obj.fpPos, segA, segB, radius)) {
-                return obj;
+                long projection = ((long) ox - segA[0]) * sx + ((long) oy - segA[1]) * sy;
+                if (projection < firstProjection) {
+                    firstProjection = projection;
+                    first = obj;
+                }
             }
         }
-        return null;
+        return first;
     }
 
     private static boolean isHittableEnemyForProjectile(GameObj obj) {

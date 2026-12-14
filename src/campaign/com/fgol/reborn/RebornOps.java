@@ -24,7 +24,7 @@ import java.io.IOException;
 import java.util.Vector;
 
 /**
- * Grabatron: REBORN v9 - Standalone Side Ops, Ability-Gated Underground Secrets,
+ * Grabatron: REBORN - Dead Air Side Ops, Ability-Gated Underground Secrets,
  * Blueprint Fragments (3/tier -> -25% next hull), 6 Minor Permanent Relics,
  * Intra-Campaign Boss Rematches (1x/run), and 5 Chapter Story Twists Engine.
  *
@@ -38,22 +38,22 @@ import java.util.Vector;
 public final class RebornOps {
 
     // =========================================================================
-    // PUBLIC CONSTANTS (SYNCED 1:1 WITH V9_CONTENT_SPEC.md)
+    // PUBLIC CONSTANTS (v9 IDs and reward bits are part of the save format)
     // =========================================================================
 
     public static final int NUM_OPS = 12;
-    public static final int OP_1_1 = 0;  // TRACTOR RESCUE (Delivery + Clean)
-    public static final int OP_1_2 = 1;  // SIPHON SABOTAGE (Precision Throw + Twist #1)
-    public static final int OP_2_1 = 2;  // CANYON RUNNER (3-Gate Timed Blitz + Clean)
-    public static final int OP_2_2 = 3;  // ACE GUNSHIP RED-1 (Named HVT Hunt)
-    public static final int OP_3_1 = 4;  // NEON INFORMANT (Rescue-Escort + Twist #2)
-    public static final int OP_3_2 = 5;  // 51.9 FM RELAY HOLD (Zone Hold / Defense)
-    public static final int OP_4_1 = 6;  // IRON CONSPIRACY (2-Step Chain + HVT + Twist #3)
-    public static final int OP_4_2 = 7;  // ORBITAL ARRAY SMASH (Precision Throw x2)
-    public static final int OP_5_1 = 8;  // VAULT EXTRACTION (Underground Rescue-Escort)
-    public static final int OP_5_2 = 9;  // CORE OVERLOAD (3-Step Chain + Zone Hold)
-    public static final int OP_6_1 = 10; // HEAVY SALVAGE DROP (Delivery + Clean)
-    public static final int OP_6_2 = 11; // AERIAL ACE HUNT (Combat Hunt + Clean)
+    public static final int OP_1_1 = 0; // SPARE BATTERY
+    public static final int OP_1_2 = 1; // BLOW A FUSE
+    public static final int OP_2_1 = 2; // TRAFFIC REPORT
+    public static final int OP_2_2 = 3; // OPEN MIC
+    public static final int OP_3_1 = 4; // LAST CALLER
+    public static final int OP_3_2 = 5; // DEAD AIR
+    public static final int OP_4_1 = 6; // MOTOR POOL
+    public static final int OP_4_2 = 7; // CROSSTALK
+    public static final int OP_5_1 = 8; // NIGHT SHIFT
+    public static final int OP_5_2 = 9; // FAILSAFE
+    public static final int OP_6_1 = 10; // FALSE ECHO
+    public static final int OP_6_2 = 11; // ALL CLEAR
 
     public static final int NUM_SECRETS = 4;
     public static final int SEC_1_DALE_VAULT = 0;     // tx 205..235, ty 16..28
@@ -115,13 +115,14 @@ public final class RebornOps {
     private static final int OP21_START_MS = 42000;
     private static final int OP21_CHECKPOINT_ADD_MS = 38000;
     private static final int OP21_MAX_MS = 80000;
-    private static final int OP32_HOLD_GOAL_MS = 35000;
-    private static final int OP32_KILL_ACCEL_MS = 4000;
-    private static final int OP52_HOLD_GOAL_MS = 20000;
+    private static final int RELAY_LEG_MS = 4000;
+    private static final int TAP_MS = 3000;
+    private static final int SHACK_PARKING_X = 239; // avoid Dale and his mast at 231
+    private static final int ARRAY_WEST = 1104, ARRAY_EAST = 1120;
+    private static final int SKY_ECHO_X = 1060;
+    private static final int[] OP_HOME_X = {239, 23, 468, 565, 768, 786, 955, 1104, 1085, 1032, 1060, 960};
     private static final int VIP_EXFIL_DWELL_MS = 1500;
     private static final int HVT_LOST_TIMEOUT_MS = 45000;
-    private static final int HVT_RED1_TARGET_HITS = 30;
-    private static final int HVT_IRON0_TARGET_HITS = 15;
     private static final int SEC3_PANEL_OVERLOAD_MS = 1200;
     private static final int TEASER_ICD_MS = 4000;
     private static final int THROWN_TTL_MS = 4000;
@@ -143,7 +144,7 @@ public final class RebornOps {
     private static final String OPS_RUNSTATE_FILE = "reborn_ops_runstate.bin";
     private static final String OPS_RUNSTATE_TMP_FILE = "reborn_ops_runstate.bin.tmp";
     private static final int OPS_RUNSTATE_MAGIC = 0x52424F52; // "RBOR"
-    private static final int OPS_RUNSTATE_VERSION = 2;
+    private static final int OPS_RUNSTATE_VERSION = 3;
 
     private static final Object OPS_SAVE_LOCK = new Object();
 
@@ -156,49 +157,39 @@ public final class RebornOps {
     };
 
     private static final String[] OP_PAUSE_LINES = {
-        "OP 1.1 ROADBLOCK BOWLING - THROW SMASH 3 (T2)",
-        "OP 1.2 SIPHON SABOTAGE - THROW AT PLANT (T2)",
-        "OP 2.1 CANYON RUNNER - 3-GATE BLITZ (T3)",
-        "OP 2.2 ACE GUNSHIP RED-1 - CANYON HVT (T3)",
-        "OP 3.1 HOT EXTRACTION - BREAKOUT EXFIL (T4)",
-        "OP 3.2 RELAY HOLD - DEFEND TX 800 35S (T4)",
-        "OP 4.1 IRON CONSPIRACY - HVT CHAIN (T5)",
-        "OP 4.2 ORBITAL ARRAY - THROW 2 AT 1112 (T5)",
-        "OP 5.1 VAULT JAILBREAK - EXFIL SKY (T6)",
-        "OP 5.2 CORE OVERLOAD - 3-STEP CHAIN (RELIC)",
-        "OP 6.1 SKY CATAPULT - HURL SMASH 3 / AIR (T6)",
-        "OP 6.2 AERIAL ACE HUNT - OPEN SKY (RELIC)"
+        "SPARE BATTERY - PARK A CAR EAST OF DALE",
+        "BLOW A FUSE - THROW A CAR AT THE PLANT",
+        "TRAFFIC REPORT - FLY THE 3 CANYON GATES",
+        "OPEN MIC - SHADOW RED-1 OR BRING IT DOWN",
+        "LAST CALLER - LIFT A BOOM TOWN LOCAL",
+        "DEAD AIR - TUNE TWO RELAYS WITH A CAR",
+        "MOTOR POOL - STEAL OR WRECK IRON-0",
+        "CROSSTALK - HIT BOTH FEEDS WITH VEHICLES",
+        "NIGHT SHIFT - EVACUATE A VAULT WORKER",
+        "FAILSAFE - BREAK THE TWO COOLANT TANKS",
+        "FALSE ECHO - THROW ARMOR THROUGH THE SKY",
+        "ALL CLEAR - COVER THE EVACUATION"
     };
 
     private static final String PAUSE_ALL_OPS_DONE = "SIDE OPS: 12/12 ALL CONTRACTS COMPLETE";
-
     private static final String[] OP_RADAR_STATIC = {
-        "OP 1.1 BOWLING: THROW SMASH 0/3 OR AIR",
-        "OP 1.2 SABOTAGE: HURL TANKER INTO PLANT",
-        "OP 2.1 BLITZ: HIT GATE A AT TX 468",
-        "OP 2.2 HVT RED-1: HUNT CANYON ACE",
-        "OP 3.1 BREAKOUT: ABDUCT VIP TX 740-795",
-        "OP 3.2 DEFEND RELAY 800: HOLD 0/35S",
-        "OP 4.1 HVT IRON-0: CRUSH COMMAND TANK",
-        "OP 4.2 ARRAY: HURL 0/2 INTO DISHES 1112",
-        "OP 5.1 JAILBREAK: ABDUCT VAULT SCIENTIST",
-        "OP 5.2 OVERLOAD: SMASH 0/2 VESSELS",
-        "OP 6.1 CATAPULT: HURL SMASH 0/3 OR AIR",
-        "OP 6.2 ACE HUNT: 0/3 JETS OR 0/5 AIR"
+        "OP 1.1 PARK CAR OR TRACTOR AT 239",
+        "OP 1.2 THROW VEHICLE THROUGH RELAY 23",
+        "OP 2.1 ENTER CANYON GATE 468",
+        "OP 2.2 SHADOW RED-1 3S OR DOWN IT",
+        "OP 3.1 LIFT A LOCAL AT 740-795",
+        "OP 3.2 HOLD VEHICLE AT WEST RELAY 786",
+        "OP 4.1 LIFT IRON-0 OR DESTROY IT",
+        "OP 4.2 THROW VEHICLE THROUGH FEED 1104",
+        "OP 5.1 LIFT A VAULT WORKER",
+        "OP 5.2 BREAK TWO VAULT VESSELS",
+        "OP 6.1 THROW TANK OR TRUCK AT SKY 1060",
+        "OP 6.2 COVER THE EVACUATION"
     };
-
-    private static final String OP31_RADAR_EXFIL = "OP 3.1 HOT EXFIL: FLY 695 - DROP CHASERS";
-    private static final String OP51_RADAR_EXFIL = "OP 5.1 JAILBREAK: ASCEND TO SKY TX 1000";
-
-    private static final String[] OP11_RADAR = new String[4];
-    private static final String[] OP61_RADAR = new String[4];
     private static final String[] OP21_RADAR_B = new String[81];
     private static final String[] OP21_RADAR_C = new String[81];
-    private static final String[] OP32_RADAR = new String[36];
     private static final String[] OP41_RADAR_S2 = new String[3];
-    private static final String[] OP42_RADAR = new String[3];
     private static final String[] OP52_RADAR_S1 = new String[3];
-    private static final String[] OP52_RADAR_S2 = new String[21];
     private static final String[] OP52_RADAR_S3 = new String[5];
     private static final String[][] OP62_RADAR = new String[4][6];
 
@@ -208,71 +199,56 @@ public final class RebornOps {
     private static final String[] TWIST5_RADAR = new String[5];
     private static final String[][] TWIST6_RADAR = new String[26][4];
 
-    private static final String[] BEACON_HOLD35_SUB = new String[36];
-    private static final String[] BEACON_HOLD20_SUB = new String[21];
     private static final String[] BEACON_TIME_SUB = new String[81];
 
     static {
-        for (int n = 0; n <= 3; n++) {
-            OP11_RADAR[n] = "OP 1.1 BOWLING: THROW SMASH " + n + "/3 OR AIR";
-            OP61_RADAR[n] = "OP 6.1 CATAPULT: HURL SMASH " + n + "/3 OR AIR";
-        }
         for (int s = 0; s <= 80; s++) {
-            OP21_RADAR_B[s] = "OP 2.1 BLITZ: GATE B 542 -> C 616 " + s + "S";
-            OP21_RADAR_C[s] = "OP 2.1 BLITZ: FINISH GATE C 616 " + s + "S";
+            OP21_RADAR_B[s] = "OP 2.1 CLIMB TO 542 - " + s + "S";
+            OP21_RADAR_C[s] = "OP 2.1 DIP TO 616 - " + s + "S";
             BEACON_TIME_SUB[s] = s + "S LEFT";
-        }
-        for (int s = 0; s <= 35; s++) {
-            OP32_RADAR[s] = "OP 3.2 DEFEND RELAY 800: HOLD " + s + "/35S";
-            BEACON_HOLD35_SUB[s] = "HOLD " + s + "/35S";
         }
         for (int n = 0; n <= 2; n++) {
             OP41_RADAR_S2[n] = "OP 4.1 PURGE: DESTROY " + n + "/2 A51 TANKS";
-            OP42_RADAR[n] = "OP 4.2 ARRAY: HURL " + n + "/2 INTO DISHES 1112";
-            OP52_RADAR_S1[n] = "OP 5.2 OVERLOAD: SMASH " + n + "/2 VESSELS";
-        }
-        for (int s = 0; s <= 20; s++) {
-            OP52_RADAR_S2[s] = "OP 5.2 OVERLOAD: HOLD CORE 1046 " + s + "/20S";
-            BEACON_HOLD20_SUB[s] = "HOLD " + s + "/20S";
+            OP52_RADAR_S1[n] = "OP 5.2 BREAK VESSELS " + n + "/2";
         }
         for (int n = 0; n <= 4; n++) {
-            OP52_RADAR_S3[n] = "OP 5.2 OVERLOAD: CLEAR " + n + "/4 KEMPY GUARD";
-            TWIST5_RADAR[n] = "TWIST CH.5: CLEAR " + n + "/4 KEMPY OR EXTRACT";
+            OP52_RADAR_S3[n] = "OP 5.2 LIFT OR CLEAR " + n + "/4 GUARDS";
+            TWIST5_RADAR[n] = "REACTOR: CLEAR " + n + "/4 GUARDS OR LIFT HALE";
         }
         for (int j = 0; j <= 3; j++) {
             for (int a = 0; a <= 5; a++) {
-                OP62_RADAR[j][a] = "OP 6.2 ACE HUNT: " + j + "/3 JETS OR " + a + "/5 AIR";
+                OP62_RADAR[j][a] = "OP 6.2 COVER: " + j + "/3 JETS OR " + a + "/5 AIR";
             }
         }
         for (int s = 0; s <= 30; s++) {
             for (int n = 0; n <= 3; n++) {
-                TWIST2_RADAR[s][n] = "TWIST CH.2: SURVIVE " + s + "S OR KILL " + n + "/3 ARMY";
+                TWIST2_RADAR[s][n] = "AMBUSH: HOLD " + s + "S OR KILL " + n + "/3 ARMY";
             }
         }
         for (int n = 0; n <= 2; n++) {
-            TWIST3_RADAR[n] = "TWIST CH.3: DOWN " + n + "/2 AIR OR REACH RADAR";
+            TWIST3_RADAR[n] = "RADAR: DOWN " + n + "/2 AIR OR REACH RADAR";
         }
         for (int s = 0; s <= 40; s++) {
             for (int n = 0; n <= 4; n++) {
-                TWIST4_RADAR[s][n] = "TWIST CH.4: DZ3 JAM " + s + "S OR KILL " + n + "/4 A51";
+                TWIST4_RADAR[s][n] = "UPLINK: DZ3 JAM " + s + "S OR KILL " + n + "/4 A51";
             }
         }
         for (int s = 0; s <= 25; s++) {
             for (int n = 0; n <= 3; n++) {
-                TWIST6_RADAR[s][n] = "TWIST CH.6: SURVIVE " + s + "S OR KILL " + n + "/3 WAVE";
+                TWIST6_RADAR[s][n] = "ON AIR: HOLD " + s + "S OR KILL " + n + "/3 WAVE";
             }
         }
     }
 
     private static final String[] SECRET_TEASER_TOASTS = {
-        "VAULT SEALED - WRECK SHACK + USE MODULE",
+        "RETUNE DISH OR WRECK SHACK ABOVE",
         "BOULDER TOO HEAVY - NEED LIFT TIER 2",
         "PANEL SHIELDED - NEED TIER 3 + MODULE",
         "VAULT CASKET LOCKED - NEED LIFT TIER 4"
     };
 
     private static final String[] SECRET_BEACON_SUBS = {
-        "SHACK+MOD",
+        "DISH OR HIT",
         "NEED LIFT 2",
         "TIER 3+MOD",
         "NEED LIFT 4"
@@ -313,8 +289,9 @@ public final class RebornOps {
     private static int vipExfilDwellMs = 0;
     private static int op21GateState = 0;         // 0=Wait A, 1=To B, 2=To C
     private static int op21TimerMs = 0;
+    private static int briefingDelayMs;
     private static int op32HoldMs = 0;
-    private static int op52HoldMs = 0;
+    // The old passive core timer is reserved in RBOR to preserve the v9 layout.
     private static int activeTwistId = -1;        // -1 or 0..4
     private static int activeTwistTimerMs = 0;
     private static int activeTwistProgress = 0;
@@ -331,10 +308,19 @@ public final class RebornOps {
     private static int actionDedupCursor = 0;
     private static final int[] op42ThrowUids = new int[4];
     private static int op42ThrowUidCount = 0;
+    // Dedicated action identities survive incidental action-ring eviction and Continue.
+    private static final int[] coreGuardUids = new int[5];
+    private static final int[] finalWaveUids = new int[3];
 
-    // 8-slot zero-alloc Delivery Cargo tracker (only player-grabbed vehicles count!)
-    private static final int CARGO_SLOTS = 8;
-    private static final GameObj[] deliveryCargoObjs = new GameObj[CARGO_SLOTS];
+    // A single claw carries a single piece of cargo. Never accept ambient parked cars.
+    private static GameObj cargo;
+    private static int cargoUid;
+    private static int cargoStartX;
+    private static int parkingWindowMs;
+    private static boolean carrying;
+    private static int hvtTapMs;
+    private static boolean opInProgress;
+    private static int nearestShaft = 1000;
 
     // 8-slot zero-alloc Thrown Object flight monitor (Precision Throw + Heavy Throw Secrets)
     private static final int THROWN_SLOTS = 8;
@@ -343,15 +329,14 @@ public final class RebornOps {
     private static final int[] thrownSpeedFp = new int[THROWN_SLOTS];
     private static final int[] thrownUids = new int[THROWN_SLOTS];
     private static final int[] thrownCls = new int[THROWN_SLOTS];
-    private static int recentFastThrowMs = 0;
-    private static int recentFastThrowTileX = -999;
-    private static int recentFastThrowTileY = -999;
+    private static final int[] throwStartX = new int[THROWN_SLOTS];
+    private static final int[] throwStartY = new int[THROWN_SLOTS];
 
     // Live Named HVT state (OP_2_2 RED-1 & OP_4_1 Step 1 IRON-0)
     private static GameObj hvtObj = null;
     private static int hvtUid = Integer.MIN_VALUE;
     private static int hvtOpId = -1;
-    private static int hvtMaxHits = HVT_RED1_TARGET_HITS;
+    private static int hvtMaxHits = 0;
     private static int hvtLostTimerMs = 0;
     private static int lastEscapedHvtUid = Integer.MIN_VALUE;
     private static int pendingResumeHvtUid = Integer.MIN_VALUE;
@@ -547,11 +532,11 @@ public final class RebornOps {
                 dos.writeInt(runRematchClaimedMask & 0x07);
                 dos.writeInt(activeVipOp);
                 dos.writeBoolean(vipAboard);
-                dos.writeInt(vipExfilDwellMs);
+                dos.writeInt(vipExfilDwellMs | (vipChaseBonusEarned ? 0x10000 : 0));
                 dos.writeInt(op21GateState);
                 dos.writeInt(op21TimerMs);
                 dos.writeInt(op32HoldMs);
-                dos.writeInt(op52HoldMs);
+                dos.writeInt(0); // reserved v9 core timer
                 dos.writeInt(activeTwistId);
                 dos.writeInt(activeTwistTimerMs);
                 dos.writeInt(activeTwistProgress);
@@ -562,6 +547,10 @@ public final class RebornOps {
                 dos.writeInt(hvtUid);
                 dos.writeInt(hvtOpId);
                 dos.writeInt(lastEscapedHvtUid);
+                dos.writeInt(op42ThrowUidCount);
+                for (int uid : op42ThrowUids) dos.writeInt(uid);
+                for (int uid : coreGuardUids) dos.writeInt(uid);
+                for (int uid : finalWaveUids) dos.writeInt(uid);
                 dos.flush();
                 writeAtomicFile(host,
                     resolveActiveSlotFile(OPS_RUNSTATE_FILE),
@@ -589,7 +578,7 @@ public final class RebornOps {
                         DataInputStream dis = new DataInputStream(fis);
                         int magic = dis.readInt();
                         int ver = dis.readInt();
-                        if (magic == OPS_RUNSTATE_MAGIC && (ver == 1 || ver == OPS_RUNSTATE_VERSION)) {
+                        if (magic == OPS_RUNSTATE_MAGIC && (ver >= 1 && ver <= OPS_RUNSTATE_VERSION)) {
                             runRematchClaimedMask = dis.readInt() & 0x07;
                             int vOp = dis.readInt();
                             boolean vAb = dis.readBoolean();
@@ -597,7 +586,8 @@ public final class RebornOps {
                             if (vAb && (vOp == OP_3_1 || vOp == OP_5_1) && !isOpCompleted(vOp)) {
                                 activeVipOp = vOp;
                                 vipAboard = true;
-                                vipExfilDwellMs = clampInt(vDw, 0, VIP_EXFIL_DWELL_MS);
+                                vipExfilDwellMs = clampInt(vDw & 0xFFFF, 0, VIP_EXFIL_DWELL_MS);
+                                vipChaseBonusEarned = (vDw & 0x10000) != 0;
                             }
                             int gs = dis.readInt();
                             int gt = dis.readInt();
@@ -606,10 +596,10 @@ public final class RebornOps {
                                 op21TimerMs = clampInt(gt, 1, OP21_MAX_MS);
                             }
                             int rawOp32 = dis.readInt();
-                            int rawOp52 = dis.readInt();
-                            op32HoldMs = isOpCompleted(OP_3_2) ? 0 : clampInt(rawOp32, 0, OP32_HOLD_GOAL_MS);
-                            op52HoldMs = (isOpCompleted(OP_5_2) || (opsStepMask & STEP_OP52_RING_DONE) != 0)
-                                ? 0 : clampInt(rawOp52, 0, OP52_HOLD_GOAL_MS);
+                            dis.readInt(); // reserved v9 core timer
+                            // Even an old completed dwell needs a live second relay sample.
+                            op32HoldMs = isOpCompleted(OP_3_2) ? 0
+                                : clampInt(rawOp32, 0, 2 * RELAY_LEG_MS - 1);
                             int twId = dis.readInt();
                             int twTm = dis.readInt();
                             int twPr = dis.readInt();
@@ -634,6 +624,16 @@ public final class RebornOps {
                                 }
                                 lastEscapedHvtUid = rEscUid;
                             }
+                            if (ver >= 3) {
+                                op42ThrowUidCount = clampInt(dis.readInt(), 0, op42ThrowUids.length);
+                                for (int i = 0; i < op42ThrowUids.length; i++) op42ThrowUids[i] = dis.readInt();
+                                for (int i = 0; i < coreGuardUids.length; i++) coreGuardUids[i] = dis.readInt();
+                                for (int i = 0; i < finalWaveUids.length; i++) finalWaveUids[i] = dis.readInt();
+                            } else if (activeTwistId == TWIST_CH6) {
+                                // Old callbacks accepted abductions and unrelated actions.
+                                // Keep the survival timer, but start the confirmed kill count fresh.
+                                activeTwistProgress = 0;
+                            }
                             restored = true;
                         }
                     } catch (Throwable ignore) {
@@ -649,6 +649,7 @@ public final class RebornOps {
                 }
             }
             if (!restored) {
+                resetRunTransientInMemory(); // Reject partially read escorts, cargo and timers.
                 // Anti-exploit Continue floor: missing runstate never resets 1x/run rematches!
                 runRematchClaimedMask = 0x07;
             }
@@ -866,6 +867,7 @@ public final class RebornOps {
     }
 
     private static void resetRunTransientInMemory() {
+        briefingDelayMs = 4500;
         runRematchClaimedMask = 0;
         activeVipOp = -1;
         vipAboard = false;
@@ -874,7 +876,7 @@ public final class RebornOps {
         op21GateState = 0;
         op21TimerMs = 0;
         op32HoldMs = 0;
-        op52HoldMs = 0;
+        nearestShaft = 1000;
         activeTwistId = -1;
         activeTwistTimerMs = 0;
         activeTwistProgress = 0;
@@ -895,9 +897,10 @@ public final class RebornOps {
         for (int i = 0; i < op42ThrowUids.length; i++) {
             op42ThrowUids[i] = Integer.MIN_VALUE;
         }
-        for (int i = 0; i < CARGO_SLOTS; i++) {
-            deliveryCargoObjs[i] = null;
-        }
+        for (int i = 0; i < coreGuardUids.length; i++) coreGuardUids[i] = Integer.MIN_VALUE;
+        for (int i = 0; i < finalWaveUids.length; i++) finalWaveUids[i] = Integer.MIN_VALUE;
+        clearCargo();
+        opInProgress = false;
         for (int i = 0; i < THROWN_SLOTS; i++) {
             thrownObjs[i] = null;
             thrownTtlMs[i] = 0;
@@ -905,9 +908,6 @@ public final class RebornOps {
             thrownUids[i] = Integer.MIN_VALUE;
             thrownCls[i] = -1;
         }
-        recentFastThrowMs = 0;
-        recentFastThrowTileX = -999;
-        recentFastThrowTileY = -999;
         clearHvtRuntime();
         lastEscapedHvtUid = Integer.MIN_VALUE;
         pendingResumeHvtUid = Integer.MIN_VALUE;
@@ -922,7 +922,8 @@ public final class RebornOps {
         hvtObj = null;
         hvtUid = Integer.MIN_VALUE;
         hvtOpId = -1;
-        hvtMaxHits = 30;
+        hvtMaxHits = 0;
+        hvtTapMs = 0;
         hvtLostTimerMs = 0;
     }
 
@@ -937,14 +938,11 @@ public final class RebornOps {
             deltaMs = 100;
         }
 
-        // Decrement teaser cooldowns & throw recency timer
+        // Decrement teaser cooldowns
         for (int i = 0; i < NUM_SECRETS; i++) {
             if (secretTeaserCdMs[i] > 0) {
                 secretTeaserCdMs[i] = secretTeaserCdMs[i] > deltaMs ? secretTeaserCdMs[i] - deltaMs : 0;
             }
-        }
-        if (recentFastThrowMs > 0) {
-            recentFastThrowMs = recentFastThrowMs > deltaMs ? recentFastThrowMs - deltaMs : 0;
         }
         if (externalDamageFrameGuardMs > 0) {
             externalDamageFrameGuardMs = externalDamageFrameGuardMs > deltaMs ? externalDamageFrameGuardMs - deltaMs : 0;
@@ -957,10 +955,14 @@ public final class RebornOps {
         checkAndUpdateStoryTwists(playerTileX, playerTileY, deltaMs);
 
         // 2. Check Op start/discovery triggers (Comms briefings)
-        checkOpDiscoveryTriggers(playerTileX, playerTileY);
+        briefingDelayMs = Math.max(0, briefingDelayMs - deltaMs);
+        if (briefingDelayMs == 0 && !CommsDialogUI.isActiveOrQueued()
+                && !RebornBosses.isBossActive() && !RebornBosses.isBossPending()) {
+            checkOpDiscoveryTriggers(playerTileX, playerTileY);
+        }
 
         // 3. Process active Delivery cargo (OP_1_1 & OP_6_1)
-        updateDeliveryCargo();
+        updateDeliveryCargo(deltaMs);
 
         // 4. Process in-flight Thrown Objects (OP_1_2, OP_4_2, SEC_2/3/4)
         updateThrownMonitor(deltaMs);
@@ -974,8 +976,7 @@ public final class RebornOps {
         // 7. Process VIP Extraction Pillars (OP_3_1 & OP_5_1)
         updateVipExtraction(playerTileX, playerTileY, deltaMs);
 
-        // 8. Process Zone Holds (OP_3_2 35s & OP_5_2 Step 2 20s)
-        updateZoneHolds(playerTileX, playerTileY, deltaMs);
+        updateRelay(playerTileX, playerTileY, deltaMs);
 
         // 9. Process 4 Ability-Gated Underground Secrets (Discovery, Teasers & SEC_3 Engaged Panel Overload — ZERO passive dwell!)
         updateSecretDiscoveryAndTeasers(playerTileX, playerTileY, deltaMs);
@@ -1044,8 +1045,15 @@ public final class RebornOps {
     public static void onWorldAction(
             int actionType, int objType, int objClass, int subType,
             int tileX, int tileY, int objUid) {
-        if (actionType == 2) {
-            return; // Ignore partial damage events
+        if (actionType != 0 && actionType != 1 && actionType != 3) {
+            return;
+        }
+
+        // Final wave needs confirmed military destruction, not an abduction or
+        // precursor callback. Its own identity set is independent of the global ring.
+        if (activeTwistId == TWIST_CH6 && actionType == 3 && tileX >= 896 && tileY < 16
+                && isMilitaryOrAir(objType, objClass) && rememberUnique(finalWaveUids, objUid)) {
+            if (++activeTwistProgress >= 3) completeTwist(TWIST_CH6);
         }
 
         // Handle HVT destruction BEFORE generic dedup so kill credit never drops
@@ -1057,6 +1065,22 @@ public final class RebornOps {
         // Check if destroyed object was a fast-thrown projectile (OP_1_2 / OP_4_2 impact)
         if (actionType == 3 && objUid != Integer.MIN_VALUE) {
             checkThrownImpactOnDestroy(objUid, objClass, tileX, tileY);
+        }
+
+        // Guard clearance is based on actual capture/destruction, with a separate
+        // identity set so even a late notification for the key carrier cannot score.
+        if (isOpUnlocked(OP_5_2) && !isOpCompleted(OP_5_2) && tileX >= 990 && tileY >= 16
+                && objClass == 22 && (actionType == 1 || actionType == 3)
+                && (opsStepMask & STEP_OP52_VESSELS_DONE) != 0) {
+            if ((opsStepMask & STEP_OP52_RING_DONE) == 0) {
+                if (actionType == 1 && rememberUnique(coreGuardUids, objUid)) cutCoreInterlock();
+            } else if (rememberUnique(coreGuardUids, objUid)) {
+                if (++opsProgress[OP_5_2] >= 4) completeOp(OP_5_2, false);
+                else {
+                    save();
+                    showWorldToast("VAULT GUARD CLEARED: " + opsProgress[OP_5_2] + "/4", 0xFFFF6644, false);
+                }
+            }
         }
 
         // UID dedup ring (16-slot zero-alloc)
@@ -1073,61 +1097,14 @@ public final class RebornOps {
         // 1. Story Twist combat counters
         handleTwistWorldAction(actionType, objType, objClass, tileX, tileY);
 
-        // 1b. v9.1 OP_1_1 ROADBLOCK BOWLING: Fast-throw smash 3 targets in Pastures (112..429) OR instant Air Strike!
-        if ((actionType == 0 || actionType == 3) && isOpUnlocked(OP_1_1) && !isOpCompleted(OP_1_1)
-                && tileX >= 112 && tileX <= 429 && tileY < 16
-                && hasRecentFastThrowNear(tileX, tileY, 24)) {
-            markOpDiscoveredSilent(OP_1_1);
-            boolean airKill = (objClass == 27 || objType == 8);
-            if (airKill) {
-                opsProgress[OP_1_1] = 3;
-                showWorldToast("AIR STRIKE! INSTANT OP CLEAR!", 0xFFFFD25A, true);
-                completeOp(OP_1_1, true);
-            } else {
-                opsProgress[OP_1_1]++;
-                if (opsProgress[OP_1_1] >= 3) {
-                    boolean clean = (cleanDamageTaken[CLEAN_IDX_OP11] <= 25);
-                    completeOp(OP_1_1, clean);
-                } else {
-                    save();
-                    SoundBank.sfxPlay(41, false, 88, 0);
-                    showWorldToast("BOWLING SMASH: " + opsProgress[OP_1_1] + "/3", 0xFF39FF88, false);
-                }
-            }
-        }
-
-        // 1c. v9.1 OP_6_1 SKY CATAPULT: Fast-throw smash 3 targets in Area 51 (tx >= 896) OR instant Air Kill!
-        if ((actionType == 0 || actionType == 3) && isOpUnlocked(OP_6_1) && !isOpCompleted(OP_6_1)
-                && tileX >= 896 && tileY < 16
-                && hasRecentFastThrowNear(tileX, tileY, 26)) {
-            markOpDiscoveredSilent(OP_6_1);
-            boolean airKill = (objClass == 27 || objClass == 31 || objType == 8 || objType == 9);
-            if (airKill) {
-                opsProgress[OP_6_1] = 3;
-                showWorldToast("SKY CATAPULT! INSTANT OP CLEAR!", 0xFFFFD25A, true);
-                completeOp(OP_6_1, true);
-            } else {
-                opsProgress[OP_6_1]++;
-                if (opsProgress[OP_6_1] >= 3) {
-                    boolean clean = (cleanDamageTaken[CLEAN_IDX_OP61] <= 40);
-                    completeOp(OP_6_1, clean);
-                } else {
-                    save();
-                    SoundBank.sfxPlay(41, false, 92, 0);
-                    showWorldToast("CATAPULT SMASH: " + opsProgress[OP_6_1] + "/3", 0xFF4DA6FF, false);
-                }
-            }
-        }
-
-        // 1d. v9.1 Hot-Exfil / Jailbreak Combat Chase Bonus while carrying VIP (OP_3_1 / OP_5_1)
-        if (vipAboard && !vipChaseBonusEarned && (actionType == 0 || actionType == 3)) {
-            if (activeVipOp == OP_3_1 && (isMilitaryOrAir(objType, objClass) || objClass == 12)) {
-                vipChaseBonusEarned = true;
-                grantOpsCrystalsSafe(250, "CHASE INTERCEPT BONUS: +250 CR", 0xFFFFD25A);
-            } else if (activeVipOp == OP_5_1 && (objClass == 22 || isMilitaryOrAir(objType, objClass))) {
-                vipChaseBonusEarned = true;
-                grantOpsCrystalsSafe(350, "JAILBREAK KILL BONUS: +350 CR", 0xFFFFD25A);
-            }
+        // Interceptors count only on the escape route. Settle the bounty at handoff,
+        // never upon a kill; death and retry cannot farm the same passengers.
+        if (vipAboard && !vipChaseBonusEarned && (actionType == 0 || actionType == 3)
+                && isMilitaryOrAir(objType, objClass)
+                && ((activeVipOp == OP_3_1 && tileX >= 688 && tileX <= 795 && tileY < 16)
+                || (activeVipOp == OP_5_1 && tileX >= 992 && tileY >= 12))) {
+            vipChaseBonusEarned = true;
+            showWorldToast("ESCORT CLEAR - QUICK HANDOFF", 0xFFFFD25A, false);
         }
 
         // 2. OP_3_1 Step 1: Abduct Boom Town VIP (cls 1 or 13 in tx 740..795) -> triggers Kane intercept!
@@ -1139,24 +1116,12 @@ public final class RebornOps {
                 activeVipOp = OP_3_1;
                 vipExfilDwellMs = 0;
                 SoundBank.sfxPlay(41, false, 95, 0);
-                showWorldToast("HOT EXFIL - DROP CHASERS & FLY TO 695", 0xFF39FF88, false);
+                showWorldToast("PASSENGER ABOARD - WEST TO 695", 0xFF39FF88, false);
                 enqueueComms(
                     CommsDialogUI.SPEAKER_KANE,
-                    "DEFECTOR IN THAT SAUCER! ALL UNITS INTERCEPT BEFORE 695!",
-                    "DALE: SMASH ANY CHASER FOR BONUS CR AND FASTER EXFIL!",
+                    "A WITNESS JUST LEFT BOOM TOWN BY AIR.",
+                    "CLOSE THE ROAD. YES, I HEARD WHAT I SAID.",
                     6400, true);
-            }
-        }
-
-        // 3. OP_3_2: +4s upload boost on air/military kill in Boom Town / Radar while active
-        if ((actionType == 0 || actionType == 3) && isOpUnlocked(OP_3_2) && !isOpCompleted(OP_3_2)
-                && isOpDiscovered(OP_3_2) && tileX >= 716 && tileX <= 895 && tileY < 16) {
-            if (isMilitaryOrAir(objType, objClass)) {
-                op32HoldMs += OP32_KILL_ACCEL_MS;
-                showWorldToast("+4S RELAY UPLOAD BOOST", 0xFF39FF88, false);
-                if (op32HoldMs >= OP32_HOLD_GOAL_MS) {
-                    completeOp(OP_3_2, false);
-                }
             }
         }
 
@@ -1183,11 +1148,11 @@ public final class RebornOps {
                 activeVipOp = OP_5_1;
                 vipExfilDwellMs = 0;
                 SoundBank.sfxPlay(41, false, 95, 0);
-                showWorldToast("VAULT JAILBREAK - ASCEND SHAFT TO TX 1000", 0xFF38E8FF, false);
+                showWorldToast("WORKER ABOARD - TAKE EITHER SHAFT", 0xFF38E8FF, false);
                 enqueueComms(
                     CommsDialogUI.SPEAKER_ARCHON,
-                    "CIPHER BEARER ABOARD! BREAK THROUGH THE SHAFT GUARDS!",
-                    "DROP ANY KEMPY GUARD FOR BONUS CR AND REACH OPEN SKY 1000!",
+                    "I KNOW THAT VOICE. SHE READ THE NIGHT ROLL.",
+                    "THERE IS DAYLIGHT AT BOTH ENDS OF THIS CELL.",
                     6400, true);
             }
         }
@@ -1199,22 +1164,12 @@ public final class RebornOps {
                     markOpDiscoveredSilent(OP_5_2);
                     advanceOp52VesselProgress();
                 }
-            } else if ((opsStepMask & STEP_OP52_RING_DONE) != 0) {
-                if ((actionType == 0 || actionType == 1 || actionType == 3) && objClass == 22) {
-                    opsProgress[OP_5_2]++;
-                    if (opsProgress[OP_5_2] >= 4) {
-                        completeOp(OP_5_2, false);
-                    } else {
-                        save();
-                        showWorldToast("VAULT GUARD CLEARED: " + opsProgress[OP_5_2] + "/4", 0xFFFF6644, false);
-                    }
-                }
             }
         }
 
-        // 7. OP_6_2: Aerial Ace Hunt (3 Fighter Jets cls 31 OR 5 Air cls 31/27 in tx >= 716, ty < 14)
+        // Cover both shaft exits. A cleared radar can stop jets, so helicopters count too.
         if (actionType == 3 && isOpUnlocked(OP_6_2) && !isOpCompleted(OP_6_2)
-                && tileX >= 716 && tileY < 14) {
+                && !airLaneClear() && tileX >= 896 && tileY < 14) {
             boolean isJet = (objClass == 31 || objType == 9);
             boolean isHeli = (objClass == 27 || objType == 8);
             if (isJet || isHeli) {
@@ -1224,24 +1179,16 @@ public final class RebornOps {
                     op62JetKills++;
                 }
                 if (op62JetKills >= 3 || opsProgress[OP_6_2] >= 5) {
-                    boolean clean = ((cleanFlakHitMask & (1 << CLEAN_IDX_OP62)) == 0)
-                        && (cleanDamageTaken[CLEAN_IDX_OP62] <= 50);
-                    completeOp(OP_6_2, clean);
-                } else {
-                    save();
+                    if (opsProgress[OP_6_2] == 5 || op62JetKills == 3 && isJet) {
+                        showWorldToast("LANE CLEAR - CHECK IN AT 960", 0xFF39FF88, false);
+                    }
                 }
+                save();
             }
         }
 
         // 8. Ability-Gated Underground Secrets world-action hooks (STRICT gates — zero dwell bypass!)
-        // SEC_1: Shack wrecked + whip/throw kill (>= 12 m/s) on Vault Spy (cls 22 at tx 205..235, ty >= 20)
-        if (!isSecretCleared(SEC_1_DALE_VAULT) && isRadioShackWrecked()
-                && (actionType == 0 || actionType == 3) && objClass == 22
-                && tileX >= 205 && tileX <= 235 && tileY >= 20) {
-            if (hasRecentFastThrowNear(tileX, tileY, 24)) {
-                completeSecret(SEC_1_DALE_VAULT);
-            }
-        }
+        // SEC_1's physical route is a fast throw through the vault seal (see checkThrownAtCoords).
         // SEC_2: Lift Tier >= 2 physically smashing SuperBoulder (cls 3 sub 34) in Pastures Deep Cavern
         if (!isSecretCleared(SEC_2_PASTURES_CAVE) && actionType == 3
                 && objClass == 3 && subType == 34
@@ -1282,9 +1229,15 @@ public final class RebornOps {
         if (obj == null || obj.deleted) {
             return;
         }
-        // Track grabbed Delivery cargo (OP_1_1 & OP_6_1) so only player-hauled vehicles count
-        if (obj.objClass == 3 || obj.objClass == 8 || obj.objClass == 14) {
-            trackDeliveryCargo(obj);
+        clearCargo();
+        for (int i = 0; i < THROWN_SLOTS; i++) {
+            if (thrownObjs[i] == obj) clearThrow(i);
+        }
+        if (obj.fpPos != null && isVehicle(obj)) {
+            cargo = obj;
+            carrying = true;
+            cargoUid = obj.uid;
+            cargoStartX = TiledLevel.worldToTileX(obj.fpPos[0]);
         }
 
         // SEC_2: Strict Lift Tier >= 2 physically lifting SuperBoulder (cls 3 sub 34) at (301, 22)!
@@ -1314,32 +1267,22 @@ public final class RebornOps {
         if (obj == null || obj.deleted) {
             return;
         }
-        if (obj.objClass == 3 || obj.objClass == 8 || obj.objClass == 14) {
-            trackDeliveryCargo(obj);
-        }
-        if (speedFp >= THROW_SPEED_MIN_FP) {
-            trackThrownObj(obj, speedFp);
-            if (obj.fpPos != null) {
-                int tx = TiledLevel.worldToTileX(obj.fpPos[0]);
-                int ty = obj.fpPos[1] >> 20;
-                recentFastThrowMs = 2500;
-                recentFastThrowTileX = tx;
-                recentFastThrowTileY = ty;
-
-                // OP_5_2 Step 1: hurling a Deep Vault Reactor Vessel (cls 3 sub 35) >= 12 m/s counts (UID-deduped)!
-                if (isOpUnlocked(OP_5_2) && !isOpCompleted(OP_5_2)
-                        && (opsStepMask & STEP_OP52_VESSELS_DONE) == 0
-                        && obj.objClass == 3 && obj.subType == 35
-                        && tx >= 990 && ty >= 16) {
-                    if (markAndCheckNewActionUid(obj.uid)) {
-                        markOpDiscoveredSilent(OP_5_2);
-                        advanceOp52VesselProgress();
-                    }
-                }
-
-                // Immediate zone check if released directly inside target box
-                checkThrownAtCoords(obj.uid, obj.objClass, tx, ty, speedFp);
+        if (obj == cargo && obj.uid == cargoUid) {
+            carrying = false;
+            if (speedFp < DROP_MAX_SPEED_FP && isOp11Vehicle(obj)
+                    && absInt(cargoStartX - SHACK_PARKING_X) > 4
+                    && obj.fpPos != null && absInt(TiledLevel.worldToTileX(obj.fpPos[0]) - SHACK_PARKING_X) <= 4) {
+                parkingWindowMs = 3500;
+            } else {
+                clearCargo();
             }
+        }
+        if (speedFp >= THROW_SPEED_MIN_FP && obj.fpPos != null) {
+            trackThrownObj(obj, speedFp);
+            int tx = TiledLevel.worldToTileX(obj.fpPos[0]);
+            int ty = obj.fpPos[1] >> 20;
+            // Secret throw gates use the release position too. Precision ops require flight.
+            checkThrownAtCoords(-1, obj.uid, obj.objClass, tx, ty, speedFp, false);
         }
     }
 
@@ -1359,10 +1302,14 @@ public final class RebornOps {
         }
         int liftTier = safeGetEffectiveClawLiftTier();
 
-        // SEC_1: Requires Dale's Shack wrecked + ANY Tactical Module impact INSIDE Dale's Vault (205..235, ty >= 18)
+        if (coreNeedsKey() && absInt(tx - 1046) <= 6 + radTiles && ty >= 18) {
+            cutCoreInterlock();
+        }
+
+        // SEC_1 accepts either outcome of the radio encounter.
         if (!isSecretCleared(SEC_1_DALE_VAULT)
                 && tx >= (205 - radTiles) && tx <= (235 + radTiles) && ty >= 18) {
-            if (isRadioShackWrecked()) {
+            if (radioVaultReady()) {
                 completeSecret(SEC_1_DALE_VAULT);
             } else {
                 triggerSecretTeaser(SEC_1_DALE_VAULT);
@@ -1575,7 +1522,12 @@ public final class RebornOps {
     }
 
     public static int getBlueprintDiscountPct(int shipIdx) {
-        return (getBlueprintFragments(shipIdx) >= 3) ? BP_DISCOUNT_PCT : 0;
+        return discountForParts(getBlueprintFragments(shipIdx));
+    }
+
+    private static int discountForParts(int parts) {
+        // Two local jobs are enough to matter, even before a secret or rematch.
+        return parts >= 3 ? BP_DISCOUNT_PCT : parts == 2 ? 14 : parts == 1 ? 6 : 0;
     }
 
     public static int getTotalBlueprintFragments() {
@@ -1666,7 +1618,9 @@ public final class RebornOps {
         if (curCh < opCh) {
             return false;
         }
-        if ((opId & 1) == 0) {
+        // The worker and the reactor share the same basement. Never send a pilot
+        // down a second time just because the passenger already reached daylight.
+        if ((opId & 1) == 0 || opId == OP_5_2) {
             return true;
         }
         return isOpCompleted(opId - 1);
@@ -1714,6 +1668,10 @@ public final class RebornOps {
 
     public static String getRadarOpLine() {
         return cachedRadarOpLine;
+    }
+
+    public static boolean isOpInProgress() {
+        return opInProgress;
     }
 
     public static int getRadarOpColor() {
@@ -1813,42 +1771,15 @@ public final class RebornOps {
     // =========================================================================
 
     private static void checkOpDiscoveryTriggers(int ptx, int pty) {
-        if (isOpUnlocked(OP_1_1) && !isOpDiscovered(OP_1_1) && ptx >= 150 && ptx <= 350 && pty < 16) {
-            discoverOpWithBriefing(OP_1_1);
-        }
-        if (isOpUnlocked(OP_1_2) && !isOpDiscovered(OP_1_2) && ptx <= 111 && pty < 16) {
-            discoverOpWithBriefing(OP_1_2);
-        }
-        if (isOpUnlocked(OP_2_1) && !isOpDiscovered(OP_2_1) && ptx >= 430 && ptx <= 715 && pty < 16) {
-            discoverOpWithBriefing(OP_2_1);
-        }
-        if (isOpUnlocked(OP_2_2) && !isOpDiscovered(OP_2_2) && ptx >= 460 && ptx <= 690 && pty < 16) {
-            discoverOpWithBriefing(OP_2_2);
-        }
-        if (isOpUnlocked(OP_3_1) && !isOpDiscovered(OP_3_1) && ptx >= 716 && pty < 16) {
-            discoverOpWithBriefing(OP_3_1);
-        }
-        if (isOpUnlocked(OP_3_2) && !isOpDiscovered(OP_3_2) && ptx >= 740 && ptx <= 840 && pty < 16) {
-            discoverOpWithBriefing(OP_3_2);
-        }
-        if (isOpUnlocked(OP_4_1) && !isOpDiscovered(OP_4_1) && ptx >= 900 && pty < 16) {
-            discoverOpWithBriefing(OP_4_1);
-        }
-        if (isOpUnlocked(OP_4_2) && !isOpDiscovered(OP_4_2) && ptx >= 896 && pty < 16) {
-            discoverOpWithBriefing(OP_4_2);
-        }
-        if (isOpUnlocked(OP_5_1) && !isOpDiscovered(OP_5_1) && ptx >= 990 && pty >= 16) {
-            discoverOpWithBriefing(OP_5_1);
-        }
-        if (isOpUnlocked(OP_5_2) && !isOpDiscovered(OP_5_2) && ptx >= 990 && pty >= 16) {
-            discoverOpWithBriefing(OP_5_2);
-        }
-        if (isOpUnlocked(OP_6_1) && !isOpDiscovered(OP_6_1) && ptx >= 896 && pty < 16) {
-            discoverOpWithBriefing(OP_6_1);
-        }
-        if (isOpUnlocked(OP_6_2) && !isOpDiscovered(OP_6_2) && ptx >= 716 && pty < 14) {
-            discoverOpWithBriefing(OP_6_2);
-        }
+        // Only the nearest local contract may cut in. In particular, arriving at
+        // Area 51 after the credits must not enqueue six old briefings.
+        if (activeTwistId >= 0 || vipAboard || op21GateState > 0) return;
+        int op = selectSpotlightOpId(ptx, pty);
+        if (op < 0 || isOpDiscovered(op) || absInt(ptx - OP_HOME_X[op]) > 38) return;
+        // Let the first harvest establish the premise before pitching a detour.
+        if (CampaignManager.getStageIndex() == CampaignManager.STAGE_1A) return;
+        if ((op == OP_5_1 || op == OP_5_2) != (pty >= 16)) return;
+        discoverOpWithBriefing(op);
     }
 
     private static void markOpDiscoveredSilent(int opId) {
@@ -1858,130 +1789,109 @@ public final class RebornOps {
     }
 
     private static void discoverOpWithBriefing(int opId) {
-        if (opId < 0 || opId >= NUM_OPS) {
-            return;
-        }
-        opsDiscoveredMask |= (1 << opId);
-        if (opId == OP_1_1) {
-            cleanDamageTaken[CLEAN_IDX_OP11] = 0;
-            enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                "51.9 FM AMBUSH! COPS SEALED THE PASTURES ROAD BY MY SHACK!",
-                "HURL CARS OR COWS TO SMASH 3 TARGETS - AIR KILL WINS INSTANTLY!",
-                6400, false);
-        } else if (opId == OP_1_2) {
-            enqueueComms(CommsDialogUI.SPEAKER_VEX,
-                "ANOMALOUS POWER SPIKE AT THE WESTERN PLANT, UNIT-09.",
-                "HURL A FUEL TRUCK OR OIL DRUM INTO THEIR TOWER RELAY!",
-                5200, false);
-        } else if (opId == OP_2_1) {
-            enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                "51.9 FM DARE! RACE KANE'S CANYON GAUNTLET GATE TO GATE!",
-                "HIT TX 468, TAG CHECKPOINT 542, THEN PUNCH FINISH 616!",
-                5200, false);
-        } else if (opId == OP_2_2) {
-            enqueueComms(CommsDialogUI.SPEAKER_KANE,
-                "RED-1 LAUNCHED! SHOW THAT ALIEN REAL CANYON AIRPOWER!",
-                "ARMORED GUNSHIP ON INTERCEPT - NO MERCY OVER RED ROCK!",
-                5000, false);
-        } else if (opId == OP_3_1) {
-            enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                "51.9 FM SCOOP! A MERIDIAN DEFECTOR IS HIDING IN TOWN!",
-                "BEAM UP A BOOM TOWN VIP AND HAUL THEM TO EXFIL TX 695!",
-                5200, false);
-        } else if (opId == OP_3_2) {
-            enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                "BOUNCED MY PIRATE JAMMER TO BOOM TOWN RELAY TILE 800!",
-                "HOLD THAT RING 35 SECONDS - KILLS SPEED UP THE UPLOAD!",
-                5200, false);
-        } else if (opId == OP_4_1) {
-            enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                "COMMAND TANK IRON-0 ROLLS ON ARMADA ALLOY NEAR TX 950.",
-                "SHATTER ITS HULL AND EXPOSE HOW KANE GOT ARMADA METAL.",
-                5200, false);
-        } else if (opId == OP_4_2) {
-            enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                "FIVE EASTERN COM DISHES AT TX 1112 LINK KANE TO VEX.",
-                "HURL 2 TANKS OR OIL TRUCKS INTO THAT ARRAY TO SEVER IT.",
-                5200, false);
-        } else if (opId == OP_5_1) {
-            enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                "A VAULT ARCHIVIST CARRIES MY ORIGINAL ARK CIPHER KEY.",
-                "ABDUCT A VAULT SCIENTIST AND LIFT THEM TO OPEN SKY 1000.",
-                5200, false);
-        } else if (opId == OP_5_2) {
-            enqueueComms(CommsDialogUI.SPEAKER_KANE,
-                "GUARD THE REACTOR VESSELS! DO NOT LET IT BLOW THE CORE!",
-                "ALL KEMPY TEAMS CONVERGE ON REACTOR DECK TILE 1046 NOW!",
-                5000, false);
-        } else if (opId == OP_6_1) {
-            cleanDamageTaken[CLEAN_IDX_OP61] = 0;
-            enqueueComms(CommsDialogUI.SPEAKER_VANCE,
-                "VANCE HERE. KANE'S HEAVY AA LOCKED THE EASTERN RUNWAY!",
-                "HURL TANKS TO SMASH 3 TARGETS OR SWAT 1 AIRCRAFT OUT OF SKY!",
-                6400, false);
-        } else if (opId == OP_6_2) {
-            cleanDamageTaken[CLEAN_IDX_OP62] = 0;
-            cleanFlakHitMask &= ~(1 << CLEAN_IDX_OP62);
-            enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                "51.9 FM AIRSHOW! KANE SCRAMBLED HIS SUPERSONIC JETS!",
-                "SWAT 3 FIGHTER JETS OR 5 AIR TARGETS OUT OF OPEN SKY!",
-                5200, false);
+        markOpDiscoveredSilent(opId);
+        switch (opId) {
+            case OP_1_1:
+                enqueueComms(CommsDialogUI.SPEAKER_DALE,
+                    "POWER'S OUT. I CAN RUN THE MIC OFF A CAR BATTERY.",
+                    "PARK ONE EAST OF THE MAST. RUBBER SIDE DOWN.", 5200, false);
+                break;
+            case OP_1_2:
+                enqueueComms(CommsDialogUI.SPEAKER_DALE,
+                    "THAT PLANT IS SENDING THE SAME FIVE BEEPS ALL DAY.",
+                    "TRY THROWING A TRUCK THROUGH THE RELAY.", 5200, false);
+                break;
+            case OP_2_1:
+                enqueueComms(CommsDialogUI.SPEAKER_DALE,
+                    "THREE TRAFFIC CAMERAS. ONE EMPTY HIGHWAY.",
+                    "FLY THE GATES. I'LL SEE WHO'S WATCHING.", 5200, false);
+                break;
+            case OP_2_2:
+                enqueueComms(CommsDialogUI.SPEAKER_DALE,
+                    "RED-1 HAS A STUCK MIC. STAY CLOSE FOR THREE SECONDS.",
+                    "OR BRING IT DOWN. THERE'S ALWAYS THE RECORDER.", 5200, false);
+                break;
+            case OP_3_1:
+                enqueueComms(CommsDialogUI.SPEAKER_DALE,
+                    "BOOM TOWN'S EVACUATION BUS IS STILL IN THE GARAGE.",
+                    "GIVE SOMEBODY A LIFT WEST OF THE ROADBLOCK.", 5200, false);
+                break;
+            case OP_3_2:
+                enqueueComms(CommsDialogUI.SPEAKER_DALE,
+                    "A CAR ROOF MAKES A FINE ANTENNA.",
+                    "HOLD ONE UNDER YOUR CLAW AT BOTH RELAYS.", 5200, false);
+                break;
+            case OP_4_1:
+                enqueueComms(CommsDialogUI.SPEAKER_VANCE,
+                    "IRON-0 HAS THE CONVOY LOG. LIFT IT ABOVE THE ROAD.",
+                    "IF IT BLOWS, GET THE TWO BACKUPS FROM ITS ESCORT.", 5200, false);
+                break;
+            case OP_4_2:
+                enqueueComms(CommsDialogUI.SPEAKER_VANCE,
+                    "TWIN FEEDS. ONE LISTENS, ONE REPEATS.",
+                    "THROW A VEHICLE THROUGH EACH, WEST FIRST.", 5200, false);
+                break;
+            case OP_5_1:
+                enqueueComms(CommsDialogUI.SPEAKER_HALE,
+                    "NIGHT SHIFT NEVER GOT AN EVACUATION ORDER.",
+                    "TAKE A WORKER UP EITHER SHAFT.", 5200, false);
+                break;
+            case OP_5_2:
+                enqueueComms(CommsDialogUI.SPEAKER_HALE,
+                    "TWO BROKEN COOLANT VESSELS WILL TRIP THE FAILSAFE.",
+                    "THEN LIFT A GUARD FOR HIS KEY OR PULSE THE CORE.", 5200, false);
+                break;
+            case OP_6_1:
+                enqueueComms(CommsDialogUI.SPEAKER_VANCE,
+                    "THEIR RADAR CAN'T TELL A SAUCER FROM A FLYING TANK.",
+                    "PUT ONE THROUGH THE SKY MARKER. A TRUCK WORKS TOO.", 5200, false);
+                break;
+            case OP_6_2:
+                enqueueComms(CommsDialogUI.SPEAKER_VANCE,
+                    "KEEP THE AIR ABOVE BOTH SHAFTS CLEAR FOR THE BUS.",
+                    "CHECK IN OVER THE WEST RUNWAY WHEN IT'S SAFE.", 5200, false);
+                break;
         }
         save();
     }
 
-    private static void trackDeliveryCargo(GameObj obj) {
-        int emptySlot = -1;
-        for (int i = 0; i < CARGO_SLOTS; i++) {
-            if (deliveryCargoObjs[i] == obj) {
-                return;
-            }
-            if (emptySlot < 0 && (deliveryCargoObjs[i] == null || deliveryCargoObjs[i].deleted)) {
-                emptySlot = i;
-            }
-        }
-        if (emptySlot < 0) {
-            emptySlot = 0;
-        }
-        deliveryCargoObjs[emptySlot] = obj;
+    private static void clearCargo() {
+        cargo = null;
+        carrying = false;
+        parkingWindowMs = 0;
     }
 
-    private static void updateDeliveryCargo() {
-        boolean check11 = isOpUnlocked(OP_1_1) && !isOpCompleted(OP_1_1);
-        boolean check61 = isOpUnlocked(OP_6_1) && !isOpCompleted(OP_6_1);
-        if (!check11 && !check61) {
+    private static boolean isVehicle(GameObj obj) {
+        return isOp11Vehicle(obj) || isOp61Vehicle(obj);
+    }
+
+    private static void updateDeliveryCargo(int deltaMs) {
+        if (cargo == null) return;
+        if (cargo.deleted || cargo.uid != cargoUid || cargo.fpPos == null
+                || (cargo.numHitsToDestroy > 0 && cargo.numDamageHits >= cargo.numHitsToDestroy)) {
+            clearCargo();
             return;
         }
-        for (int i = 0; i < CARGO_SLOTS; i++) {
-            GameObj obj = deliveryCargoObjs[i];
-            if (obj == null) {
-                continue;
+        int tx = TiledLevel.worldToTileX(cargo.fpPos[0]);
+        int ty = cargo.fpPos[1] >> 20;
+        if (carrying) {
+            if (!cargo.grabbed) {
+                clearCargo();
+            } else if (cargo == hvtObj && hvtOpId == OP_4_1 && tx >= 896 && ty <= 8) {
+                clearHvtRuntime();
+                completeOp(OP_4_1, false);
             }
-            if (obj.deleted) {
-                deliveryCargoObjs[i] = null;
-                continue;
-            }
-            if (obj.grabbed || obj.fpPos == null) {
-                continue;
-            }
-            int spd = (obj.fpVel != null) ? VecMath.len2d(obj.fpVel) : 0;
-            if (!obj.atRest && spd >= DROP_MAX_SPEED_FP) {
-                continue;
-            }
-            int tx = TiledLevel.worldToTileX(obj.fpPos[0]);
-            int ty = obj.fpPos[1] >> 20;
-            if (check11 && ty < 16 && absInt(tx - 231) <= 8 && isOp11Vehicle(obj)) {
-                boolean intact = (obj.numHitsToDestroy <= 0 || obj.numDamageHits < obj.numHitsToDestroy);
-                boolean clean = intact && (cleanDamageTaken[CLEAN_IDX_OP11] <= 25);
-                deliveryCargoObjs[i] = null;
-                completeOp(OP_1_1, clean);
-                check11 = false;
-            } else if (check61 && ty < 16 && absInt(tx - 1060) <= 8 && isOp61Vehicle(obj)) {
-                boolean clean = (cleanDamageTaken[CLEAN_IDX_OP61] <= 40);
-                deliveryCargoObjs[i] = null;
-                completeOp(OP_6_1, clean);
-                check61 = false;
-            }
+            return;
+        }
+        parkingWindowMs -= deltaMs;
+        if (parkingWindowMs <= 0 || cargo.grabbed || absInt(tx - SHACK_PARKING_X) > 4 || ty >= 16) {
+            clearCargo();
+            return;
+        }
+        if (ty >= 10 && (cargo.atRest || (cargo.fpVel != null && VecMath.len2d(cargo.fpVel) < DROP_MAX_SPEED_FP))
+                && isOpUnlocked(OP_1_1) && !isOpCompleted(OP_1_1)) {
+            clearCargo();
+            completeOp(OP_1_1, cleanDamageTaken[CLEAN_IDX_OP11] <= 25);
         }
     }
 
@@ -2029,6 +1939,13 @@ public final class RebornOps {
         thrownSpeedFp[slot] = speedFp;
         thrownUids[slot] = obj.uid;
         thrownCls[slot] = obj.objClass;
+        throwStartX[slot] = obj.fpPos[0];
+        throwStartY[slot] = obj.fpPos[1];
+    }
+
+    private static void clearThrow(int i) {
+        thrownObjs[i] = null;
+        thrownTtlMs[i] = 0;
     }
 
     private static void updateThrownMonitor(int deltaMs) {
@@ -2038,7 +1955,7 @@ public final class RebornOps {
                 continue;
             }
             thrownTtlMs[i] -= deltaMs;
-            if (obj.deleted || thrownTtlMs[i] <= 0) {
+            if (obj.deleted || obj.uid != thrownUids[i] || obj.grabbed || obj.atRest || thrownTtlMs[i] <= 0) {
                 thrownObjs[i] = null;
                 thrownTtlMs[i] = 0;
                 continue;
@@ -2046,7 +1963,7 @@ public final class RebornOps {
             if (obj.fpPos != null) {
                 int tx = TiledLevel.worldToTileX(obj.fpPos[0]);
                 int ty = obj.fpPos[1] >> 20;
-                if (checkThrownAtCoords(thrownUids[i], thrownCls[i], tx, ty, thrownSpeedFp[i])) {
+                if (checkThrownAtCoords(i, thrownUids[i], thrownCls[i], tx, ty, thrownSpeedFp[i], false)) {
                     thrownObjs[i] = null;
                     thrownTtlMs[i] = 0;
                 }
@@ -2057,7 +1974,9 @@ public final class RebornOps {
     private static void checkThrownImpactOnDestroy(int uid, int objClass, int tileX, int tileY) {
         for (int i = 0; i < THROWN_SLOTS; i++) {
             if (thrownTtlMs[i] > 0 && thrownUids[i] == uid) {
-                checkThrownAtCoords(uid, objClass, tileX, tileY, thrownSpeedFp[i]);
+                if (thrownObjs[i] != null && thrownObjs[i].uid == uid && objClass == thrownCls[i]) {
+                    checkThrownAtCoords(i, uid, objClass, tileX, tileY, thrownSpeedFp[i], true);
+                }
                 thrownObjs[i] = null;
                 thrownTtlMs[i] = 0;
                 return;
@@ -2065,35 +1984,51 @@ public final class RebornOps {
         }
     }
 
-    private static boolean checkThrownAtCoords(int uid, int objClass, int tx, int ty, int speedFp) {
+    private static boolean checkThrownAtCoords(int slot, int uid, int objClass, int tx, int ty, int speedFp, boolean destroyed) {
         boolean consumed = false;
-        // OP_1_2: Hurl Fuel/Oil Truck/Drum (fallback any cls 3) >= 12 m/s into Power Plant Relay (tx 14..32, ty <= 14)
-        if (isOpUnlocked(OP_1_2) && !isOpCompleted(OP_1_2) && objClass == 3
-                && tx >= 14 && tx <= 32 && ty <= 14 && speedFp >= THROW_SPEED_MIN_FP) {
-            markOpDiscoveredSilent(OP_1_2);
-            completeOp(OP_1_2, false);
-            consumed = true;
-        }
-
-        // OP_4_2: Hurl 2 vehicles (cls 3/14) >= 12 m/s into Eastern Comms Dish Array (tx 1098..1126, ty <= 14)
-        if (isOpUnlocked(OP_4_2) && !isOpCompleted(OP_4_2)
-                && (objClass == 3 || objClass == 14)
-                && tx >= 1098 && tx <= 1126 && ty <= 14 && speedFp >= THROW_SPEED_MIN_FP) {
-            if (!isOp42UidAlreadyCounted(uid)) {
+        GameObj shot = slot >= 0 ? thrownObjs[slot] : null;
+        // Precision objectives are spatial targets. Require a full tile of
+        // independent flight AND entry from outside the target area. A live
+        // projectile must still be moving fast; impact can consume its velocity.
+        if (shot != null && shot.fpPos != null && speedFp >= THROW_SPEED_MIN_FP
+                && (destroyed || (shot.fpVel != null && VecMath.len2d(shot.fpVel) >= THROW_SPEED_MIN_FP))
+                && (absInt(shot.fpPos[0] - throwStartX[slot]) >= (16 << 16)
+                || absInt(shot.fpPos[1] - throwStartY[slot]) >= (16 << 16))) {
+            int sx = TiledLevel.worldToTileX(throwStartX[slot]);
+            int sy = throwStartY[slot] >> 20;
+            if (isVehicle(shot) && isOpUnlocked(OP_1_2) && !isOpCompleted(OP_1_2)
+                    && absInt(tx - 23) <= 5 && ty >= 7 && ty <= 14
+                    && (absInt(sx - 23) > 5 || sy < 7 || sy > 14)) {
+                completeOp(OP_1_2, false);
+                return true;
+            }
+            if (isVehicle(shot) && isOpUnlocked(OP_4_2) && !isOpCompleted(OP_4_2)
+                    && absInt(tx - arrayFeedX()) <= 4 && ty >= 8 && ty <= 14
+                    && (absInt(sx - arrayFeedX()) > 4 || sy < 8 || sy > 14)
+                    && !isOp42UidAlreadyCounted(uid)) {
                 markOpDiscoveredSilent(OP_4_2);
                 recordOp42Uid(uid);
-                opsProgress[OP_4_2]++;
-                consumed = true;
-                if (opsProgress[OP_4_2] >= 2) {
+                if (++opsProgress[OP_4_2] >= 2) {
                     completeOp(OP_4_2, false);
                 } else {
                     save();
-                    SoundBank.sfxPlay(41, false, 90, 0);
-                    showWorldToast("ARRAY HIT: " + opsProgress[OP_4_2] + "/2 VEHICLES", 0xFFFFAA33, false);
+                    showWorldToast("WEST FEED CUT - NEW VEHICLE EAST", 0xFFFFAA33, false);
                 }
+                return true;
+            }
+            if (isOp61Vehicle(shot) && isOpUnlocked(OP_6_1) && !isOpCompleted(OP_6_1)
+                    && absInt(tx - SKY_ECHO_X) <= 5 && ty >= 4 && ty <= 8
+                    && (absInt(sx - SKY_ECHO_X) > 5 || sy < 4 || sy > 8)) {
+                completeOp(OP_6_1, cleanDamageTaken[CLEAN_IDX_OP61] <= 40);
+                return true;
             }
         }
 
+        if (!isSecretCleared(SEC_1_DALE_VAULT) && radioVaultReady()
+                && absInt(tx - 229) <= 5 && ty >= 20 && ty <= 28 && speedFp >= THROW_SPEED_MIN_FP) {
+            completeSecret(SEC_1_DALE_VAULT);
+            consumed = true;
+        }
         int liftTier = safeGetEffectiveClawLiftTier();
 
         // SEC_2: Post-smash fallback strictly requiring Lift Tier >= 2 + boulder throw at (301, 22)
@@ -2130,6 +2065,18 @@ public final class RebornOps {
         return consumed;
     }
 
+    private static boolean rememberUnique(int[] ids, int uid) {
+        if (uid == Integer.MIN_VALUE) return false;
+        int free = -1;
+        for (int i = 0; i < ids.length; i++) {
+            if (ids[i] == uid) return false;
+            if (free < 0 && ids[i] == Integer.MIN_VALUE) free = i;
+        }
+        if (free < 0) return false;
+        ids[free] = uid;
+        return true;
+    }
+
     private static boolean isOp42UidAlreadyCounted(int uid) {
         if (uid == Integer.MIN_VALUE) {
             return false;
@@ -2148,17 +2095,8 @@ public final class RebornOps {
         }
     }
 
-    private static boolean hasRecentFastThrowNear(int tx, int ty, int maxTileDist) {
-        if (recentFastThrowMs > 0 && absInt(recentFastThrowTileX - tx) <= maxTileDist
-                && absInt(recentFastThrowTileY - ty) <= 14) {
-            return true;
-        }
-        for (int i = 0; i < THROWN_SLOTS; i++) {
-            if (thrownTtlMs[i] > 0 && thrownSpeedFp[i] >= THROW_SPEED_MIN_FP) {
-                return true;
-            }
-        }
-        return false;
+    private static int arrayFeedX() {
+        return opsProgress[OP_4_2] == 0 ? ARRAY_WEST : ARRAY_EAST;
     }
 
     private static void updateOp21Blitz(int ptx, int pty, int deltaMs) {
@@ -2168,14 +2106,17 @@ public final class RebornOps {
             return;
         }
         if (op21GateState == 0) {
-            if (absInt(ptx - 468) <= 8 && pty <= 14) {
+            // The first pass belongs to the tow lesson. Fly back through the
+            // starting gate to race, or enter it empty-handed on a later pass.
+            if (CampaignManager.getStageIndex() == CampaignManager.STAGE_2B) return;
+            if (absInt(ptx - 468) <= 6 && absInt(pty - 9) <= 2) {
                 markOpDiscoveredSilent(OP_2_1);
                 op21GateState = 1;
                 op21TimerMs = OP21_START_MS;
                 cleanDamageTaken[CLEAN_IDX_OP21] = 0;
                 cleanFlakHitMask &= ~(1 << CLEAN_IDX_OP21);
                 SoundBank.sfxPlay(41, false, 95, 0);
-                showWorldToast("BLITZ LIVE: HIT GATE B TX 542", 0xFF39FF88, false);
+                showWorldToast("CLIMB TO THE HIGH GATE AT 542", 0xFF39FF88, false);
             }
             return;
         }
@@ -2189,17 +2130,17 @@ public final class RebornOps {
         }
 
         if (op21GateState == 1) {
-            if (absInt(ptx - 542) <= 8 && pty <= 14) {
+            if (absInt(ptx - 542) <= 6 && absInt(pty - 6) <= 1) {
                 op21GateState = 2;
                 op21TimerMs += OP21_CHECKPOINT_ADD_MS;
                 if (op21TimerMs > OP21_MAX_MS) {
                     op21TimerMs = OP21_MAX_MS;
                 }
                 SoundBank.sfxPlay(41, false, 100, 0);
-                showWorldToast("CHECKPOINT +38S - FINISH TX 616", 0xFFFFD25A, false);
+                showWorldToast("+38S - DIP TO THE LOW GATE AT 616", 0xFFFFD25A, false);
             }
         } else if (op21GateState == 2) {
-            if (absInt(ptx - 616) <= 8 && pty <= 14) {
+            if (absInt(ptx - 616) <= 6 && absInt(pty - 9) <= 1) {
                 op21GateState = 0;
                 op21TimerMs = 0;
                 boolean clean = ((cleanFlakHitMask & (1 << CLEAN_IDX_OP21)) == 0)
@@ -2211,6 +2152,10 @@ public final class RebornOps {
 
     private static void updateActiveHvt(int ptx, int pty, int deltaMs) {
         if (hvtObj != null) {
+            if (hvtObj.uid != hvtUid) {
+                softResetHvt();
+                return;
+            }
             boolean heliDying = (hvtObj instanceof ObjHelicopter) && ((ObjHelicopter) hvtObj).dying;
             boolean reachedKill = (hvtObj.numHitsToDestroy > 0 && hvtObj.numDamageHits >= hvtObj.numHitsToDestroy);
             if (heliDying || reachedKill) {
@@ -2224,6 +2169,15 @@ public final class RebornOps {
             hvtWorldPos[0] = hvtObj.fpPos[0];
             hvtWorldPos[1] = hvtObj.fpPos[1];
             int htx = TiledLevel.worldToTileX(hvtWorldPos[0]);
+            if (hvtOpId == OP_2_2) {
+                boolean close = absInt(ptx - htx) <= 4 && absInt(pty - (hvtWorldPos[1] >> 20)) <= 3;
+                hvtTapMs = close ? hvtTapMs + deltaMs : 0;
+                if (hvtTapMs >= TAP_MS) {
+                    clearHvtRuntime();
+                    completeOp(OP_2_2, false);
+                    return;
+                }
+            }
             boolean far = (absInt(ptx - htx) > 65)
                 || (hvtOpId == OP_2_2 && (ptx < 425 || ptx > 725))
                 || (hvtOpId == OP_4_1 && (ptx < 890 || pty >= 16));
@@ -2243,20 +2197,21 @@ public final class RebornOps {
             return;
         }
         if (isOpUnlocked(OP_2_2) && !isOpCompleted(OP_2_2) && ptx >= 440 && ptx <= 715 && pty < 16) {
-            tryPromoteWorldHvt(OP_2_2);
+            tryPromoteWorldHvt(OP_2_2, ptx);
         } else if (isOpUnlocked(OP_4_1) && !isOpCompleted(OP_4_1)
                 && (opsStepMask & STEP_OP41_IRON0_DOWN) == 0
                 && ptx >= 896 && pty < 16) {
-            tryPromoteWorldHvt(OP_4_1);
+            tryPromoteWorldHvt(OP_4_1, ptx);
         }
     }
 
-    private static void tryPromoteWorldHvt(int targetOpId) {
+    private static void tryPromoteWorldHvt(int targetOpId, int ptx) {
         Vector<?> list = GameLogic.world.vecObjectList;
         int n = list.size();
         boolean seekResume = (pendingResumeHvtUid != Integer.MIN_VALUE && pendingResumeHvtOpId == targetOpId);
         GameObj chosen = null;
         boolean resumedMatch = false;
+        int closest = 66;
 
         for (int i = 0; i < n; i++) {
             Object raw = list.elementAt(i);
@@ -2286,11 +2241,10 @@ public final class RebornOps {
                 resumedMatch = true;
                 break;
             }
-            if (chosen == null) {
+            int distance = absInt(ptx - tx);
+            if (distance < closest && (obj.numHitsToDestroy <= 0 || obj.numDamageHits < obj.numHitsToDestroy)) {
                 chosen = obj;
-                if (!seekResume) {
-                    break;
-                }
+                closest = distance;
             }
         }
 
@@ -2302,44 +2256,19 @@ public final class RebornOps {
             pendingResumeHvtOpId = -1;
         }
 
-        if (targetOpId == OP_2_2) {
-            // V9-GP-01: Idempotent HP ceiling (30 hits = 3x vanilla 10) — NEVER multiplies across Pause -> Continue!
-            if (chosen.numHitsToDestroy < HVT_RED1_TARGET_HITS) {
-                chosen.numHitsToDestroy = HVT_RED1_TARGET_HITS;
-            }
-            if (chosen.numHitsToChangeState < HVT_RED1_TARGET_HITS) {
-                chosen.numHitsToChangeState = HVT_RED1_TARGET_HITS;
-            }
-            hvtObj = chosen;
-            hvtUid = chosen.uid;
-            hvtOpId = OP_2_2;
-            hvtMaxHits = chosen.numHitsToDestroy > 0 ? chosen.numHitsToDestroy : HVT_RED1_TARGET_HITS;
-            hvtLostTimerMs = 0;
-            hvtWorldPos[0] = chosen.fpPos[0];
-            hvtWorldPos[1] = chosen.fpPos[1];
-            markOpDiscoveredSilent(OP_2_2);
-            if (!resumedMatch) {
-                showWorldToast("HVT SPOTTED: ACE GUNSHIP RED-1", 0xFFFF3344, false);
-            }
-        } else if (targetOpId == OP_4_1) {
-            // V9-GP-01: Idempotent HP ceiling (15 hits) — NEVER multiplies across Pause -> Continue!
-            if (chosen.numHitsToDestroy < HVT_IRON0_TARGET_HITS) {
-                chosen.numHitsToDestroy = HVT_IRON0_TARGET_HITS;
-            }
-            if (chosen.numHitsToChangeState < HVT_IRON0_TARGET_HITS) {
-                chosen.numHitsToChangeState = HVT_IRON0_TARGET_HITS;
-            }
-            hvtObj = chosen;
-            hvtUid = chosen.uid;
-            hvtOpId = OP_4_1;
-            hvtMaxHits = chosen.numHitsToDestroy > 0 ? chosen.numHitsToDestroy : HVT_IRON0_TARGET_HITS;
-            hvtLostTimerMs = 0;
-            hvtWorldPos[0] = chosen.fpPos[0];
-            hvtWorldPos[1] = chosen.fpPos[1];
-            markOpDiscoveredSilent(OP_4_1);
-            if (!resumedMatch) {
-                showWorldToast("HVT SPOTTED: COMMAND TANK IRON-0", 0xFFFFD25A, false);
-            }
+        // Name the nearest real unit. Rewriting its health would leave an
+        // overpowered vanilla enemy behind after tapping the radio or escaping.
+        hvtObj = chosen;
+        hvtUid = chosen.uid;
+        hvtOpId = targetOpId;
+        hvtMaxHits = chosen.numHitsToDestroy;
+        hvtLostTimerMs = hvtTapMs = 0;
+        hvtWorldPos[0] = chosen.fpPos[0];
+        hvtWorldPos[1] = chosen.fpPos[1];
+        markOpDiscoveredSilent(targetOpId);
+        if (!resumedMatch) {
+            showWorldToast(targetOpId == OP_2_2 ? "RED-1 - SHADOW FOR 3S OR DOWN IT"
+                : "IRON-0 - LIFT HIGH OR WRECK IT", getHvtColor(), false);
         }
     }
 
@@ -2370,11 +2299,11 @@ public final class RebornOps {
             save();
             SoundBank.sfxPlay(41, false, 100, 0);
             showWorldToast("IRON-0 DOWN - PURGE 2 A51 TANKS", 0xFFFFD25A, false);
-            // Plot Twist #3: Vex hijacks mid-Op comms admitting his 1984 alloy pact!
+            // A damaged record needs both halves of the escort log.
             enqueueComms(
                 CommsDialogUI.SPEAKER_VEX,
-                "YES, UNIT-09 - I SOLD KANE THOSE ALLOY SPECS IN 1984.",
-                "NOW HIS ELITE TANKS WILL BURY YOU BOTH ABOVE THE VAULT!",
+                "THAT MANIFEST IS CLASSIFIED, UNIT-09.",
+                "YOU HAVE NO REASON TO COUNT THE RETURN TRIPS.",
                 5600, true);
         }
     }
@@ -2391,77 +2320,62 @@ public final class RebornOps {
     }
 
     private static void updateVipExtraction(int ptx, int pty, int deltaMs) {
-        if (!vipAboard) {
+        nearestShaft = ptx < 1068 ? 1000 : 1135;
+        if (!vipAboard) return;
+        boolean town = activeVipOp == OP_3_1;
+        boolean atExit = town ? absInt(ptx - 695) <= 7 && pty <= 14
+            : absInt(ptx - nearestShaft) <= 8 && pty <= 11;
+        vipExfilDwellMs = atExit ? vipExfilDwellMs + (vipChaseBonusEarned ? 2 * deltaMs : deltaMs) : 0;
+        if (vipExfilDwellMs >= VIP_EXFIL_DWELL_MS) {
+            int op = activeVipOp;
+            boolean bonus = vipChaseBonusEarned;
+            vipAboard = vipChaseBonusEarned = false;
+            activeVipOp = -1;
             vipExfilDwellMs = 0;
-            return;
-        }
-        if (activeVipOp == OP_3_1) {
-            if (isOpCompleted(OP_3_1)) {
-                vipAboard = false;
-                activeVipOp = -1;
-                return;
+            if (bonus && !isOpCompleted(op)) {
+                grantOpsCrystalsSafe(town ? 250 : 350, town ? "ESCORT +250 CR" : "ESCORT +350 CR", 0xFFFFD25A);
             }
-            if (absInt(ptx - 695) <= 7 && pty <= 14) {
-                vipExfilDwellMs += vipChaseBonusEarned ? (deltaMs << 1) : deltaMs;
-                if (vipExfilDwellMs >= VIP_EXFIL_DWELL_MS) {
-                    vipAboard = false;
-                    vipChaseBonusEarned = false;
-                    activeVipOp = -1;
-                    vipExfilDwellMs = 0;
-                    completeOp(OP_3_1, false);
-                }
-            } else {
-                vipExfilDwellMs = 0;
-            }
-        } else if (activeVipOp == OP_5_1) {
-            if (isOpCompleted(OP_5_1)) {
-                vipAboard = false;
-                vipChaseBonusEarned = false;
-                activeVipOp = -1;
-                return;
-            }
-            if (absInt(ptx - 1000) <= 8 && pty <= 11) {
-                vipExfilDwellMs += vipChaseBonusEarned ? (deltaMs << 1) : deltaMs;
-                if (vipExfilDwellMs >= VIP_EXFIL_DWELL_MS) {
-                    vipAboard = false;
-                    vipChaseBonusEarned = false;
-                    activeVipOp = -1;
-                    vipExfilDwellMs = 0;
-                    completeOp(OP_5_1, false);
-                }
-            } else {
-                vipExfilDwellMs = 0;
-            }
+            completeOp(op, false);
         }
     }
 
-    private static void updateZoneHolds(int ptx, int pty, int deltaMs) {
-        // OP_3_2: Boom Town Relay Hold (35s cumulative inside |tx - 800| <= 16, ty <= 13)
-        if (isOpUnlocked(OP_3_2) && !isOpCompleted(OP_3_2)
-                && absInt(ptx - 800) <= 16 && pty <= 13) {
-            markOpDiscoveredSilent(OP_3_2);
-            op32HoldMs += deltaMs;
-            if (op32HoldMs >= OP32_HOLD_GOAL_MS) {
-                op32HoldMs = 0;
-                completeOp(OP_3_2, false);
-            }
-        }
+    private static boolean airLaneClear() {
+        return op62JetKills >= 3 || opsProgress[OP_6_2] >= 5;
+    }
 
-        // OP_5_2 Step 2: Reactor Core Ring (20s cumulative inside |tx - 1046| <= 16, ty >= 18)
-        if (isOpUnlocked(OP_5_2) && !isOpCompleted(OP_5_2)
-                && (opsStepMask & STEP_OP52_VESSELS_DONE) != 0
-                && (opsStepMask & STEP_OP52_RING_DONE) == 0
-                && absInt(ptx - 1046) <= 16 && pty >= 18) {
-            op52HoldMs += deltaMs;
-            if (op52HoldMs >= OP52_HOLD_GOAL_MS) {
-                op52HoldMs = 0;
-                opsStepMask |= STEP_OP52_RING_DONE;
-                opsProgress[OP_5_2] = 0;
-                save();
-                SoundBank.sfxPlay(41, false, 100, 0);
-                showWorldToast("CORE OVERLOADED - CLEAR 4 KEMPY", 0xFFFF6644, false);
+    private static int relayX() {
+        return op32HoldMs < RELAY_LEG_MS ? 786 : 812;
+    }
+
+    private static void updateRelay(int x, int y, int deltaMs) {
+        if (isOpUnlocked(OP_3_2) && !isOpCompleted(OP_3_2) && carrying
+                && absInt(x - relayX()) <= 6 && y >= 4 && y <= 13) {
+            int prev = op32HoldMs;
+            op32HoldMs += deltaMs;
+            if (op32HoldMs >= 2 * RELAY_LEG_MS) {
+                completeOp(OP_3_2, false);
+            } else if (prev < RELAY_LEG_MS && op32HoldMs >= RELAY_LEG_MS) {
+                op32HoldMs = RELAY_LEG_MS;
+                showWorldToast("WEST TUNED - CARRY TO 812", 0xFF39FF88, false);
             }
         }
+        if (isOpUnlocked(OP_6_2) && !isOpCompleted(OP_6_2) && airLaneClear()
+                && absInt(x - 960) <= 6 && absInt(y - 7) <= 2) {
+            completeOp(OP_6_2, (cleanFlakHitMask & (1 << CLEAN_IDX_OP62)) == 0
+                && cleanDamageTaken[CLEAN_IDX_OP62] <= 50);
+        }
+    }
+
+    private static boolean coreNeedsKey() {
+        return isOpUnlocked(OP_5_2) && !isOpCompleted(OP_5_2)
+            && (opsStepMask & STEP_OP52_VESSELS_DONE) != 0 && (opsStepMask & STEP_OP52_RING_DONE) == 0;
+    }
+
+    private static void cutCoreInterlock() {
+        opsStepMask |= STEP_OP52_RING_DONE;
+        opsProgress[OP_5_2] = 0;
+        save();
+        showWorldToast("INTERLOCK CUT - CLEAR 4 GUARDS", 0xFF38E8FF, false);
     }
 
     private static void advanceOp52VesselProgress() {
@@ -2471,11 +2385,11 @@ public final class RebornOps {
             opsProgress[OP_5_2] = 0;
             save();
             SoundBank.sfxPlay(41, false, 100, 0);
-            showWorldToast("VESSELS CRACKED - HOLD RING 1046", 0xFF38E8FF, false);
+            showWorldToast("LIFT GUARD OR USE MODULE AT 1046", 0xFF38E8FF, false);
             enqueueComms(
                 CommsDialogUI.SPEAKER_ARCHON,
-                "VESSELS CRACKED! HOLD REACTOR RING 1046 FOR 20 SECONDS!",
-                "THEN CLEAR KANE'S 4 LAST COMMANDOS GUARDING THE PLATING.",
+                "THE LOCK NEEDS A GUARD. YOUR CLAW CAN PROVIDE ONE.",
+                "A MODULE AT THE CORE CAN ALSO OPEN IT.",
                 5200, true);
         } else {
             save();
@@ -2496,12 +2410,12 @@ public final class RebornOps {
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 0, 1), 0xFF39FF88);
                 awardBlueprintFragment(0, 1, null);
                 if (cleanBonusEarned) {
-                    grantOpsCrystalsSafe(OP_CLEAN_BONUSES[OP_1_1], "STRIKE BONUS: +250 CR", 0xFFFFD25A);
+                    grantOpsCrystalsSafe(OP_CLEAN_BONUSES[OP_1_1], "CLEAN DROP: +250 CR", 0xFFFFD25A);
                 }
                 enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                    "STRIKE! YOU BOWLED KANE'S ROADBLOCK INTO ORBIT ON LIVE AIR!",
-                    "FOUND A MUSTAX BLUEPRINT CHIP IN THEIR WRECKED CRUISER!",
-                    6400, true);
+                    "THE BATTERY WORKS. I CAN HEAR THE EVACUATION BAND.",
+                    "AND SOMEBODY WANTS TO KNOW WHERE HIS CAR IS.",
+                    5200, false);
                 break;
 
             case OP_1_2:
@@ -2509,9 +2423,9 @@ public final class RebornOps {
                 awardBlueprintFragment(1, 1, null);
                 // Plot Twist #1: Vex hurriedly orders a log purge!
                 enqueueComms(CommsDialogUI.SPEAKER_VEX,
-                    "WAIT - THAT LINE SIPHONS ALIEN ENERGY! PURGE THAT LOG!",
-                    "FORGET WHAT YOU SCANNED. TAKE THIS MUSTAX FRAGMENT NOW.",
-                    5400, true);
+                    "DISREGARD THE FIVE PULSES. IT IS AN EMPTY CHANNEL.",
+                    "DELETE THE RECORDING.",
+                    5200, false);
                 break;
 
             case OP_2_1:
@@ -2521,84 +2435,84 @@ public final class RebornOps {
                     grantOpsCrystalsSafe(OP_CLEAN_BONUSES[OP_2_1], "CLEAN BLITZ BONUS: +350 CR", 0xFFFFD25A);
                 }
                 enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                    "WHOA! YOU SMOKED KANE'S CANYON SPEED TRAPS ON LIVE AIR!",
-                    "INTERCEPTED A HORNET BLUEPRINT FRAGMENT ON THEIR FREQ!",
-                    5200, true);
+                    "I KNOW THAT ROAR. ONE OF THOSE CAMERAS IS AIRBORNE.",
+                    "SOMEBODY'S LISTENING FROM A CHOPPER.",
+                    5200, false);
                 break;
 
             case OP_2_2:
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 4, 2), 0xFFFF6644);
                 awardBlueprintFragment(4, 2, null);
                 enqueueComms(CommsDialogUI.SPEAKER_KANE,
-                    "RED-1 IS BURNING! IT JUST SHOT DOWN MY BEST ACE PILOT!",
-                    "[SCANNER] HORNET BLUEPRINT FRAGMENT PULLED FROM WRECK.",
-                    5200, true);
+                    "RED-1, YOU ARE STILL ON THE PUBLIC FREQUENCY.",
+                    "DO NOT READ THE PICKUP LIST. RED-1?",
+                    5200, false);
                 break;
 
             case OP_3_1:
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 6, 3), 0xFF39FF88);
                 awardBlueprintFragment(6, 3, null);
                 enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                    "INFORMANT SAFE! SOMEONE IN YOUR OWN FLEET SOLD YOU OUT!",
-                    "HE DROPPED A TALONATOR FRAGMENT TO EVEN THE ODDS!",
-                    5400, true);
+                    "OUR CALLER SAW THE BUSES. ALL FIVE.",
+                    "THEY WENT INTO THE BASE WITH THE WINDOWS PAINTED.",
+                    5200, false);
                 break;
 
             case OP_3_2:
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 7, 3), 0xFF39FF88);
                 awardBlueprintFragment(7, 3, null);
                 enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                    "UPLOAD DONE! ALL OF NEVADA JUST HEARD KANE'S BUNKER LOG!",
-                    "SNAGGED A TALONATOR BLUEPRINT FRAGMENT OFF THEIR COMMS!",
-                    5200, true);
+                    "FIVE NAMES ON THE TAPE. FIVE NAMES ON THE MANIFEST.",
+                    "THAT'S A LOT OF PAPERWORK FOR AN EMPTY CHANNEL.",
+                    5200, false);
                 break;
 
             case OP_4_1:
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 9, 4), 0xFFFFD25A);
                 awardBlueprintFragment(9, 4, null);
                 enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                    "VEX ADMITTED HIS PACT WITH KANE. NEITHER EMPIRE IS PURE.",
-                    "XENOCLAW BLUEPRINT FRAGMENT EXTRACTED FROM THE WRECKAGE.",
-                    5400, true);
+                    "FIVE TRIPS INTO THE DESERT. FIVE EMPTY TRIPS BACK.",
+                    "THEY WERE STILL ALIVE WHEN THEY ARRIVED.",
+                    5200, false);
                 break;
 
             case OP_4_2:
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 10, 4), 0xFFFFAA33);
                 awardBlueprintFragment(10, 4, null);
                 enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                    "THE ORBITAL LINK IS SHATTERED. VEX FLIES BLIND ABOVE US.",
-                    "XENOCLAW BLUEPRINT FRAGMENT RECOVERED FROM THE RUINS.",
-                    5200, true);
+                    "I HEAR THE WIND AGAIN.",
+                    "IT HAS BEEN A VERY LONG TIME.",
+                    5200, false);
                 break;
 
             case OP_5_1:
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 12, 5), 0xFF38E8FF);
                 awardBlueprintFragment(12, 5, null);
                 enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                    "THE ARK CIPHER SURVIVES IN OPEN LIGHT. WELL FLOWN.",
-                    "SOLARIS-0 BLUEPRINT FRAGMENT RESTORED TO YOUR CORE.",
-                    5200, true);
+                    "THE WORKER HAS A LIST OF EVERYONE STILL BELOW.",
+                    "IT'S WRITTEN ON THE BACK OF A LUNCH ORDER.",
+                    5200, false);
                 break;
 
             case OP_5_2:
                 relicMask |= (1 << RELIC_4_TITANIUM_HULL);
                 grantOpsCrystalsSafe(baseCr, "OP CLEAR: +4800 CR + TITANIUM HULL", 0xFFFFD25A);
                 enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                    "REACTOR OVERLOAD COMPLETE. KANE'S VAULT GUARD COLLAPSES.",
-                    "RELIC RECOVERED: TITANIUM HULL PLATE (+12 MAX HP)!",
-                    5400, true);
+                    "THE COOLANT PUMPS HAVE STOPPED.",
+                    "NOW I CAN HEAR THEM KNOCKING ON THE OTHER SIDE.",
+                    5200, false);
                 break;
 
             case OP_6_1:
                 grantOpsCrystalsSafe(baseCr, buildFragOpToast(baseCr, 13, 5), 0xFF4DA6FF);
                 awardBlueprintFragment(13, 5, null);
                 if (cleanBonusEarned) {
-                    grantOpsCrystalsSafe(OP_CLEAN_BONUSES[OP_6_1], "SKY CATAPULT BONUS: +450 CR", 0xFFFFD25A);
+                    grantOpsCrystalsSafe(OP_CLEAN_BONUSES[OP_6_1], "CLEAN DECOY: +450 CR", 0xFFFFD25A);
                 }
                 enqueueComms(CommsDialogUI.SPEAKER_VANCE,
-                    "UNBELIEVABLE SHOT, UNIT-09! KANE'S AA BATTERY IS SCRAP!",
-                    "TRANSMITTING MY LAST SOLARIS-0 FRAGMENT - GO FINISH IT.",
-                    6400, true);
+                    "THE CONTROLLER JUST LOGGED A TANK AT CRUISING HEIGHT.",
+                    "I'M KEEPING THAT TAPE.",
+                    5200, false);
                 break;
 
             case OP_6_2:
@@ -2608,9 +2522,9 @@ public final class RebornOps {
                     grantOpsCrystalsSafe(OP_CLEAN_BONUSES[OP_6_2], "CLEAN AIRSPACE BONUS: +450 CR", 0xFFFFD25A);
                 }
                 enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                    "UNBELIEVABLE! YOU JUST OUT-FLEW NEVADA'S TOP GUNS!",
-                    "RELIC RECOVERED: SLIPSTREAM GYRO (+5% SPEED/CHAIN)!",
-                    5400, true);
+                    "51.9 FM. THE LAST BUS JUST CLEARED THE COUNTY LINE.",
+                    "AND NOW, BY POPULAR REQUEST, A LITTLE QUIET.",
+                    5200, false);
                 break;
 
             default:
@@ -2688,8 +2602,8 @@ public final class RebornOps {
         secretDiscoveredMask |= (1 << secId);
         if (secId == SEC_1_DALE_VAULT) {
             enqueueComms(CommsDialogUI.SPEAKER_DALE,
-                "HEY! MY SECRET VAULT LOCKS TO THE RADIO SHACK POWER!",
-                "WRECK MY SHACK ABOVE THEN BLAST THE VAULT SEAL BELOW!",
+                "RETUNE THE DISH OR KNOCK OUT THE SHACK ABOVE.",
+                "THEN THROW THROUGH THE SEAL OR USE YOUR MODULE.",
                 5000, false);
         } else if (secId == SEC_2_PASTURES_CAVE) {
             enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
@@ -2719,7 +2633,8 @@ public final class RebornOps {
             return;
         }
         secretTeaserCdMs[secId] = TEASER_ICD_MS;
-        showWorldToast(SECRET_TEASER_TOASTS[secId], 0xFFFFD25A, false);
+        showWorldToast(secId == SEC_1_DALE_VAULT && radioVaultReady()
+            ? "THROW OR USE MODULE IN VAULT" : SECRET_TEASER_TOASTS[secId], 0xFFFFD25A, false);
     }
 
     private static void completeSecret(int secId) {
@@ -2853,32 +2768,32 @@ public final class RebornOps {
         if (twistId == TWIST_CH2) {
             activeTwistTimerMs = 30000;
             enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                "ALERT! CANYON GUNSHIPS BEAR HARVESTER ARMADA ALLOYS!",
-                "HOW DID HUMANS FORGE OUR METAL? BREAK THEIR 30S AMBUSH!",
+                "THE TAG IS CALLING A CARRIER. IT ANSWERED.",
+                "THIRTY SECONDS. OR TAKE OUT THREE PATROLS.",
                 5200, true);
         } else if (twistId == TWIST_CH3) {
             activeTwistTimerMs = 35000;
             enqueueComms(CommsDialogUI.SPEAKER_VANCE,
-                "ICARUS-1 HERE. LIKE THAT SIGNAL? VANGUARD FIVE'S CODE!",
-                "WE CRACKED YOUR FREQ YEARS AGO. FLY THROUGH MY ESCORTS!",
+                "THAT CODE IS FROM THE FIVE IN THE VAULT.",
+                "STAY LOW. MY ESCORT STILL HAS YOU ON RADAR.",
                 5200, true);
         } else if (twistId == TWIST_CH4) {
             activeTwistTimerMs = 40000;
             enqueueComms(CommsDialogUI.SPEAKER_VEX,
-                "DROP-ZONE BEACON LOCKED, UNIT-09. PROTOCOL ECLIPSE LIVE.",
-                "I HANDED YOUR COORDS TO KANE'S TANKS. PERISH TOGETHER.",
+                "PROTOCOL ECLIPSE. LANDING CLEARANCE REVOKED.",
+                "YOUR POSITION HAS BEEN FORWARDED TO EARTH.",
                 5400, true);
         } else if (twistId == TWIST_CH5) {
             activeTwistTimerMs = 0;
             enqueueComms(CommsDialogUI.SPEAKER_KANE,
-                "DAMPERS ARE DEAD! SEAL THE SHAFT! KILL TEAM ON HALE NOW!",
-                "NEITHER THE PRESIDENT NOR THAT ALIEN LEAVES THIS VAULT!",
+                "THOSE CAGES WERE HOLDING THE SHIP ASLEEP.",
+                "FIND HALE BEFORE HE OPENS THE EMERGENCY BAND.",
                 5200, true);
         } else if (twistId == TWIST_CH6) {
             activeTwistTimerMs = 25000;
             enqueueComms(CommsDialogUI.SPEAKER_VANCE,
-                "BEACONS LOCKED! VEX IS FEEDING TARGETING DATA TO KANE!",
-                "HOLD OPEN SKY FOR 25 SECONDS OR BREAK THEIR LAST WAVE!",
+                "THE TAPE IS RUNNING. KEEP IT IN THE AIR.",
+                "TWENTY FIVE SECONDS OR DROP THREE PATROLS.",
                 5200, true);
         }
     }
@@ -2917,13 +2832,6 @@ public final class RebornOps {
                     completeTwist(TWIST_CH5);
                 }
             }
-        } else if (activeTwistId == TWIST_CH6) {
-            if (tileX >= 896 && tileY < 16) {
-                activeTwistProgress++;
-                if (activeTwistProgress >= 3) {
-                    completeTwist(TWIST_CH6);
-                }
-            }
         }
     }
 
@@ -2943,33 +2851,33 @@ public final class RebornOps {
         if (twistId == TWIST_CH2) {
             grantOpsCrystalsSafe(cr, "TWIST CLEAR: +1200 CR - VALKYRIE INBOUND", 0xFFFFD25A);
             enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                "THAT ALLOY IS FORTY YEARS OLD. VEX STAYED SILENT.",
-                "VALKYRIE-07 IS INBOUND - TAKE ITS BLACK-BOX RIGHT NOW!",
+                "I KNOW THAT ENGINE. SOME OF IT WAS MINE.",
+                "THE BAY OPENS WITH EVERY LAUNCH.",
                 5200, true);
         } else if (twistId == TWIST_CH3) {
             grantOpsCrystalsSafe(cr, "TWIST CLEAR: +1600 CR - RADAR EXPOSED", 0xFF4DA6FF);
             enqueueComms(CommsDialogUI.SPEAKER_VANCE,
-                "SPOOF BROKEN! YOU FLEW RIGHT THROUGH OUR INTERCEPT NET!",
-                "FINE - HIT THE RADAR AT TILE 835 AND FACE ME ONE ON ONE.",
+                "MY ESCORT LOST YOU. I DIDN'T.",
+                "I'LL SEE YOU OVER THE DISH.",
                 5200, true);
         } else if (twistId == TWIST_CH4) {
             relicMask |= (1 << RELIC_3_AEGIS_MATRIX);
             grantOpsCrystalsSafe(cr, "TWIST CLEAR: +2400 CR + AEGIS MATRIX", 0xFFFFD25A);
             enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                "VEX'S TETHER LOCK SHATTERED! YOU SURVIVED BOTH EMPIRES.",
-                "SALVAGED AEGIS PHASE MATRIX (+10 HP, -5% HAZARD DR)!",
+                "I HAVE YOUR SIGNAL AGAIN.",
+                "YOU CAN LAND AT THE BASE NOW.",
                 5400, true);
         } else if (twistId == TWIST_CH5) {
-            grantOpsCrystalsSafe(cr, "TWIST CLEAR: +3000 CR - EXTRACT HALE", 0xFFE8C85A);
+            grantOpsCrystalsSafe(cr, "VAULT CHANNEL OPEN  +3000 CR", 0xFFE8C85A);
             enqueueComms(CommsDialogUI.SPEAKER_HALE,
-                "KANE'S KILL SQUAD IS SCATTERED! SHAFT LOCK OVERRIDDEN!",
-                "PULL ME OUT NOW, PILOT - BEFORE THE BEDROCK TEARS OPEN!",
+                "THE VAULT CHANNEL IS OPEN.",
+                "I'VE GOT A CLEAR LINE ALL THE WAY TO THE SKY.",
                 5200, true);
         } else if (twistId == TWIST_CH6) {
             grantOpsCrystalsSafe(cr, "TWIST CLEAR: +3500 CR - ARCHON RISING", 0xFFFFD25A);
             enqueueComms(CommsDialogUI.SPEAKER_ARCHON,
-                "THE JOINT BLOCKADE BREAKS. MY RINGS REACH FULL CHARGE.",
-                "RISE INTO THE SUN, UNIT-09. CLAIM YOUR SOVEREIGN SKY!",
+                "THE CARRIER IS YOURS, NINE.",
+                "THE TRANSMITTER IS STILL INSIDE ME.",
                 5400, true);
         }
 
@@ -2995,7 +2903,7 @@ public final class RebornOps {
         if (k >= 3) {
             return "OP CLEAR: +" + baseCr + " CR + " + name + " BP";
         }
-        return "OP CLEAR: +" + baseCr + " CR + " + name + " " + k + "/3";
+        return "+" + baseCr + " CR  " + name + " " + k + "/3  -" + discountForParts(k) + "%";
     }
 
     private static void awardBlueprintFragment(int fragBit, int shipIdx, String standalonePrefix) {
@@ -3032,32 +2940,44 @@ public final class RebornOps {
         if (op21GateState > 0 && !isOpCompleted(OP_2_1)) {
             return OP_2_1;
         }
-        if (hasActiveHvt() && hvtOpId >= 0 && !isOpCompleted(hvtOpId)) {
+        if (hasActiveHvt() && hvtOpId >= 0 && !isOpCompleted(hvtOpId)
+                && absInt(ptx - TiledLevel.worldToTileX(hvtWorldPos[0])) <= 65 && pty < 16) {
             return hvtOpId;
         }
-        int ch = CampaignManager.getChapter();
-        if (ch >= 0 && ch < 6) {
-            int opA = ch << 1;
-            int opB = opA + 1;
-            if (!isOpCompleted(opA)) {
-                return opA;
-            }
-            if (!isOpCompleted(opB)) {
-                return opB;
-            }
+        if (carrying && pty < 16) {
+            if (ptx >= 716 && ptx <= 895 && isOpUnlocked(OP_3_2) && !isOpCompleted(OP_3_2)) return OP_3_2;
+            if (ptx >= 896 && isOp61Vehicle(cargo) && isOpUnlocked(OP_6_1) && !isOpCompleted(OP_6_1)) return OP_6_1;
         }
-        // Fallback: first unlocked incomplete Op across earlier chapters (zero missable Ops!)
+        int nearest = -1;
+        int best = Integer.MAX_VALUE;
         for (int i = 0; i < NUM_OPS; i++) {
-            if (isOpUnlocked(i) && !isOpCompleted(i)) {
-                return i;
+            if (!isOpUnlocked(i) || isOpCompleted(i)) continue;
+            int dest = OP_HOME_X[i];
+            if (i == OP_4_2) dest = arrayFeedX();
+            if (i == OP_3_2) dest = relayX();
+            if (i == OP_4_1 && (opsStepMask & STEP_OP41_IRON0_DOWN) != 0) dest = 1055;
+            if (i == OP_5_2 && coreNeedsKey()) dest = 1046;
+            int distance = absInt(ptx - dest);
+            if ((i == OP_5_1 || i == OP_5_2) != (pty >= 16)) distance += 150;
+            if (CampaignManager.getChapter() == (i >> 1)) distance -= 30;
+            if (distance < best) {
+                best = distance;
+                nearest = i;
             }
         }
-        return -1;
+        return nearest;
     }
 
     private static void refreshHudOutputs(int ptx, int pty) {
         refreshMetaSummaryCache();
         beaconCount = 0;
+        opInProgress = activeTwistId >= 0;
+        // A timed flight still needs its destination while an alert is live.
+        if (activeTwistId >= 0 && (vipAboard || op21GateState > 0)) {
+            populateOpHudAndBeacons(vipAboard ? activeVipOp : OP_2_1);
+            cachedPauseOpLine = cachedRadarOpLine;
+            return;
+        }
 
         // 1. Active Story Twist takes priority on the single radar Op pill
         if (activeTwistId >= 0) {
@@ -3102,6 +3022,13 @@ public final class RebornOps {
             } else {
                 cachedPauseOpLine = OP_PAUSE_LINES[spot];
                 populateOpHudAndBeacons(spot);
+                // Only an actual commitment can hide story guidance. Merely
+                // carrying a car or passing a tagged patrol is not accepting an op.
+                opInProgress = vipAboard || op21GateState > 0
+                    || (spot == OP_2_2 && hvtTapMs > 0)
+                    || (spot == OP_3_2 && carrying && absInt(cachedActiveOpTileX - ptx) <= 6)
+                    || (spot == OP_6_2 && airLaneClear() && absInt(ptx - 960) <= 12);
+                if (opInProgress || isOpDiscovered(spot)) cachedPauseOpLine = cachedRadarOpLine;
             }
         }
 
@@ -3109,26 +3036,26 @@ public final class RebornOps {
         for (int s = 0; s < NUM_SECRETS && beaconCount < MAX_BEACONS; s++) {
             if (isSecretDiscovered(s) && !isSecretCleared(s)) {
                 addBeacon(SECRET_RADAR_TILE_X[s], SECRET_BEACON_TILE_Y[s],
-                    0xFFFFD25A, -1, SECRET_BEACON_TITLES[s], SECRET_BEACON_SUBS[s]);
+                    0xFFFFD25A, -1, SECRET_BEACON_TITLES[s],
+                    s == SEC_1_DALE_VAULT && radioVaultReady() ? "THROW OR MOD" : SECRET_BEACON_SUBS[s]);
             }
         }
     }
 
     private static void populateOpHudAndBeacons(int opId) {
         switch (opId) {
-            case OP_1_1: {
-                int n = clampInt(opsProgress[OP_1_1], 0, 3);
+            case OP_1_1:
                 cachedRadarOpColor = 0xFF39FF88;
-                cachedRadarOpLine = OP11_RADAR[n];
-                cachedActiveOpTileX = 231;
+                cachedRadarOpLine = OP_RADAR_STATIC[OP_1_1];
+                cachedActiveOpTileX = SHACK_PARKING_X;
+                addBeacon(SHACK_PARKING_X, 12, 0xFF39FF88, -1, "PARKING", "SOFT DROP");
                 break;
-            }
 
             case OP_1_2:
                 cachedRadarOpColor = 0xFFFFAA33;
                 cachedRadarOpLine = OP_RADAR_STATIC[OP_1_2];
                 cachedActiveOpTileX = 23;
-                addBeacon(23, 10, 0xFFFFAA33, -1, "PLANT RELAY", "HURL TANKER");
+                addBeacon(23, 10, 0xFFFFAA33, -1, "PLANT RELAY", "THROW CAR");
                 break;
 
             case OP_2_1:
@@ -3141,12 +3068,12 @@ public final class RebornOps {
                     int s = clampInt((op21TimerMs + 999) / 1000, 0, 80);
                     cachedRadarOpLine = OP21_RADAR_B[s];
                     cachedActiveOpTileX = 542;
-                    addBeacon(542, 8, 0xFFFFD25A, -1, "GATE B 542", BEACON_TIME_SUB[s]);
+                    addBeacon(542, 6, 0xFFFFD25A, -1, "GATE B 542", BEACON_TIME_SUB[s]);
                 } else {
                     int s = clampInt((op21TimerMs + 999) / 1000, 0, 80);
                     cachedRadarOpLine = OP21_RADAR_C[s];
                     cachedActiveOpTileX = 616;
-                    addBeacon(616, 8, 0xFF55FFA8, -1, "FINISH 616", BEACON_TIME_SUB[s]);
+                    addBeacon(616, 9, 0xFF55FFA8, -1, "FINISH 616", BEACON_TIME_SUB[s]);
                 }
                 break;
 
@@ -3155,36 +3082,39 @@ public final class RebornOps {
                 cachedRadarOpLine = OP_RADAR_STATIC[OP_2_2];
                 cachedActiveOpTileX = (hasActiveHvt() && hvtOpId == OP_2_2)
                     ? TiledLevel.worldToTileX(hvtWorldPos[0]) : 565;
+                if (hvtTapMs > 0) {
+                    addBeacon(cachedActiveOpTileX, hvtWorldPos[1] >> 20, 0xFF39FF88,
+                        hvtTapMs * 100 / TAP_MS, "OPEN MIC", "STAY CLOSE");
+                }
                 break;
 
             case OP_3_1:
                 cachedRadarOpColor = 0xFF39FF88;
                 if (vipAboard && activeVipOp == OP_3_1) {
-                    cachedRadarOpLine = OP31_RADAR_EXFIL;
+                    cachedRadarOpLine = "OP 3.1 WEST TO 695 - HOLD FOR PICKUP";
                     cachedActiveOpTileX = 695;
                     int pct = clampInt((vipExfilDwellMs * 100) / VIP_EXFIL_DWELL_MS, 0, 100);
                     addBeacon(695, 10, 0xFF55FFA8, pct, "EXFIL 695", "HOLD 1.5S");
                 } else {
                     cachedRadarOpLine = OP_RADAR_STATIC[OP_3_1];
                     cachedActiveOpTileX = 768;
-                    addBeacon(768, 12, 0xFF39FF88, -1, "VIP TX 768", "ABDUCT VIP");
+                    addBeacon(768, 12, 0xFF39FF88, -1, "BOOM TOWN", "LIFT LOCAL");
                 }
                 break;
 
-            case OP_3_2: {
-                int s = clampInt(op32HoldMs / 1000, 0, 35);
-                int pct = clampInt((op32HoldMs * 100) / OP32_HOLD_GOAL_MS, 0, 100);
+            case OP_3_2:
                 cachedRadarOpColor = 0xFF39FF88;
-                cachedRadarOpLine = OP32_RADAR[s];
-                cachedActiveOpTileX = 800;
-                addBeacon(800, 9, 0xFF39FF88, pct, "RELAY 800", BEACON_HOLD35_SUB[s]);
+                cachedRadarOpLine = op32HoldMs < RELAY_LEG_MS ? OP_RADAR_STATIC[OP_3_2]
+                    : "OP 3.2 HOLD VEHICLE AT EAST RELAY 812";
+                cachedActiveOpTileX = relayX();
+                addBeacon(relayX(), 9, 0xFF39FF88, (op32HoldMs % RELAY_LEG_MS) * 100 / RELAY_LEG_MS,
+                    "RELAY", carrying ? "HOLD 4S" : "BRING CAR");
                 break;
-            }
 
             case OP_4_1:
                 if ((opsStepMask & STEP_OP41_IRON0_DOWN) == 0) {
                     cachedRadarOpColor = 0xFFFFD25A;
-                    cachedRadarOpLine = OP_RADAR_STATIC[OP_4_1];
+                    cachedRadarOpLine = carrying && cargo == hvtObj ? "OP 4.1 RAISE IRON-0 ABOVE THE ROAD" : OP_RADAR_STATIC[OP_4_1];
                     cachedActiveOpTileX = (hasActiveHvt() && hvtOpId == OP_4_1)
                         ? TiledLevel.worldToTileX(hvtWorldPos[0]) : 955;
                 } else {
@@ -3196,26 +3126,26 @@ public final class RebornOps {
                 }
                 break;
 
-            case OP_4_2: {
-                int n = clampInt(opsProgress[OP_4_2], 0, 2);
+            case OP_4_2:
                 cachedRadarOpColor = 0xFFFFAA33;
-                cachedRadarOpLine = OP42_RADAR[n];
-                cachedActiveOpTileX = 1112;
-                addBeacon(1112, 12, 0xFFFFAA33, -1, "ARRAY 1112", "HURL 2");
+                cachedRadarOpLine = opsProgress[OP_4_2] == 0 ? OP_RADAR_STATIC[OP_4_2]
+                    : "OP 4.2 THROW NEW VEHICLE THROUGH 1120";
+                cachedActiveOpTileX = arrayFeedX();
+                addBeacon(arrayFeedX(), 12, 0xFFFFAA33, -1, "FEED", "THROW HERE");
                 break;
-            }
 
             case OP_5_1:
                 cachedRadarOpColor = 0xFF38E8FF;
                 if (vipAboard && activeVipOp == OP_5_1) {
-                    cachedRadarOpLine = OP51_RADAR_EXFIL;
-                    cachedActiveOpTileX = 1000;
+                    cachedRadarOpLine = nearestShaft == 1000 ? "OP 5.1 EXIT WEST 1000 OR EAST 1135"
+                        : "OP 5.1 EXIT EAST 1135 OR WEST 1000";
+                    cachedActiveOpTileX = nearestShaft;
                     int pct = clampInt((vipExfilDwellMs * 100) / VIP_EXFIL_DWELL_MS, 0, 100);
-                    addBeacon(1000, 9, 0xFF38E8FF, pct, "SKY EXFIL", "HOLD 1.5S");
+                    addBeacon(nearestShaft, 9, 0xFF38E8FF, pct, "SKY EXFIL", "HOLD 1.5S");
                 } else {
                     cachedRadarOpLine = OP_RADAR_STATIC[OP_5_1];
                     cachedActiveOpTileX = 1085;
-                    addBeacon(1085, 32, 0xFFFFD25A, -1, "VAULT VIP", "ABDUCT VIP");
+                    addBeacon(1085, 32, 0xFFFFD25A, -1, "NIGHT SHIFT", "LIFT STAFF");
                 }
                 break;
 
@@ -3227,12 +3157,10 @@ public final class RebornOps {
                     cachedActiveOpTileX = 1032;
                     addBeacon(1032, 26, 0xFFFF8833, -1, "VESSELS", "SMASH 2");
                 } else if ((opsStepMask & STEP_OP52_RING_DONE) == 0) {
-                    int s = clampInt(op52HoldMs / 1000, 0, 20);
-                    int pct = clampInt((op52HoldMs * 100) / OP52_HOLD_GOAL_MS, 0, 100);
                     cachedRadarOpColor = 0xFF38E8FF;
-                    cachedRadarOpLine = OP52_RADAR_S2[s];
+                    cachedRadarOpLine = "OP 5.2 LIFT GUARD OR USE MODULE AT 1046";
                     cachedActiveOpTileX = 1046;
-                    addBeacon(1046, 25, 0xFF38E8FF, pct, "CORE 1046", BEACON_HOLD20_SUB[s]);
+                    addBeacon(1046, 25, 0xFF38E8FF, -1, "INTERLOCK", "USE MODULE");
                 } else {
                     int n = clampInt(opsProgress[OP_5_2], 0, 4);
                     cachedRadarOpColor = 0xFFFF4444;
@@ -3242,21 +3170,20 @@ public final class RebornOps {
                 }
                 break;
 
-            case OP_6_1: {
-                int n = clampInt(opsProgress[OP_6_1], 0, 3);
+            case OP_6_1:
                 cachedRadarOpColor = 0xFF4DA6FF;
-                cachedRadarOpLine = OP61_RADAR[n];
-                cachedActiveOpTileX = 1040;
+                cachedRadarOpLine = OP_RADAR_STATIC[OP_6_1];
+                cachedActiveOpTileX = SKY_ECHO_X;
+                addBeacon(SKY_ECHO_X, 6, 0xFF4DA6FF, -1, "DECOY", "THROW HERE");
                 break;
-            }
 
             case OP_6_2: {
                 int j = clampInt(op62JetKills, 0, 3);
                 int a = clampInt(opsProgress[OP_6_2], 0, 5);
                 cachedRadarOpColor = 0xFF39FF88;
-                cachedRadarOpLine = OP62_RADAR[j][a];
+                cachedRadarOpLine = airLaneClear() ? "OP 6.2 CHECK IN OVER RUNWAY 960" : OP62_RADAR[j][a];
                 cachedActiveOpTileX = 960;
-                addBeacon(960, 7, 0xFF39FF88, -1, "OPEN SKY", "HUNT JETS");
+                if (airLaneClear()) addBeacon(960, 7, 0xFF39FF88, -1, "RUNWAY", "CHECK IN");
                 break;
             }
 
@@ -3302,8 +3229,9 @@ public final class RebornOps {
             || objClass == 27 || objClass == 28 || objClass == 31;
     }
 
-    private static boolean isRadioShackWrecked() {
-        return (CampaignManager.getSideQuestMask() & CampaignManager.SIDE_BIT_SHACK_WRECKED) != 0;
+    private static boolean radioVaultReady() {
+        return CampaignManager.isRadioDishRelayed()
+            || (CampaignManager.getSideQuestMask() & CampaignManager.SIDE_BIT_SHACK_WRECKED) != 0;
     }
 
     private static int safeGetEffectiveClawLiftTier() {
@@ -3345,6 +3273,7 @@ public final class RebornOps {
 
     private static void enqueueComms(int speaker, String l1, String l2, int holdMs, boolean priority) {
         try {
+            if (speaker == CommsDialogUI.SPEAKER_DALE && !RebornNpcWorld.isDaleAlive()) return;
             CommsDialogUI.enqueue(speaker, l1, l2, holdMs, priority);
         } catch (Throwable ignore) {
         }

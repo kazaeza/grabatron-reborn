@@ -8,13 +8,8 @@ import com.fgol.platform.graphics.fgolGraphics;
 import com.fgol.platform.system.SoundBank;
 
 /**
- * Grabatron: REBORN v3 - Glossy Arcade Character Portrait Comms Box UI.
- *
- * Displays paced, non-overlapping 2-line ASCII story transmissions inside a chamfered
- * glossy RebornUiPanel with HD character portraits (assets/reborn/portrait_*.webp via
- * RebornGfx.drawPortrait), recessed portrait socket, faction accent stripe, smooth
- * 3-bar sinusoidal voice equalizer, subtle radio-chirp SFX on arrival, and Pixel 10 Pro /
- * 480x320 safe-area awareness. Zero heap allocations inside paint().
+ * Two-line field radio. The current transmission stays on the pause screen
+ * after it leaves the air, until the next one plays or a run is cleared.
  */
 public final class CommsDialogUI {
 
@@ -32,7 +27,7 @@ public final class CommsDialogUI {
         "ICARUS-1 VANCE",
         "PRES. HALE",
         "ARCHON-ZERO",
-        "RADIO DALE 51.9"
+        "DALE / 51.9 FM"
     };
 
     private static final String[] PORTRAIT_KEYS = {
@@ -53,16 +48,17 @@ public final class CommsDialogUI {
         0xFF39FF88
     };
 
-    private static final String LABEL_COMMS_LIVE = "COMMS";
     private static final int QUEUE_CAP = 8;
     private static final int ENTER_MS = 200;
     private static final int EXIT_MS = 260;
-    private static final int BREATH_GAP_MS = 240;
-    private static final int MIN_INTERRUPT_HOLD_MS = 4500;
+    private static final int BREATH_GAP_MS = 480;
+    private static final int CHATTER_EXPIRY_MS = 6500;
+    private static final int MIN_INTERRUPT_HOLD_MS = 3000;
 
     private static final int[] qSpeaker = new int[QUEUE_CAP];
     private static final String[] qLine1 = new String[QUEUE_CAP];
     private static final String[] qLine2 = new String[QUEUE_CAP];
+    private static final int[] qAgeMs = new int[QUEUE_CAP];
     private static final int[] qHoldMs = new int[QUEUE_CAP];
     private static final boolean[] qPriority = new boolean[QUEUE_CAP];
     private static int qHead = 0;
@@ -76,7 +72,7 @@ public final class CommsDialogUI {
     private static boolean curPriority = false;
     private static int elapsedMs = 0;
     private static int gapTimerMs = 0;
-    private static int pulseClockMs = 0;
+    private static int silenceMs = 0;
 
     private static final ClipRect textClip = new ClipRect(0, 0, 480, 320);
 
@@ -117,6 +113,10 @@ public final class CommsDialogUI {
 
     public static void clearAll() {
         active = false;
+        curLine1 = "";
+        curLine2 = "";
+        silenceMs = 0;
+        CampaignHud.resetRadarHints();
         elapsedMs = 0;
         gapTimerMs = 0;
         qHead = 0;
@@ -126,6 +126,18 @@ public final class CommsDialogUI {
             qLine2[i] = null;
             qPriority[i] = false;
         }
+    }
+
+    static String lastCallsign() {
+        return SPEAKER_CALLSIGNS[curSpeaker];
+    }
+
+    static String lastLine1() {
+        return curLine1;
+    }
+
+    static String lastLine2() {
+        return curLine2;
     }
 
     public static boolean isActiveOrQueued() {
@@ -159,7 +171,7 @@ public final class CommsDialogUI {
             safeW = dw;
         }
         boolean isHD = dh > 360;
-        int radarH = isHD ? 34 : 24;
+        int radarH = CampaignHud.radarHeight(isHD);
         int radarTopY = dh - safeB - radarH - (isHD ? 6 : 4);
         return computeBoxTopY(dh, safeT, safeB, safeW, radarTopY, isHD);
     }
@@ -187,7 +199,7 @@ public final class CommsDialogUI {
     }
 
     public static void enqueue(int speaker, String line1, String line2, int holdMs, boolean priority) {
-        if (line1 == null || line1.length() == 0) {
+        if (line1 == null || line1.length() == 0 || offAir(speaker)) {
             return;
         }
         if (speaker < 0 || speaker >= NUM_SPEAKERS) {
@@ -196,39 +208,37 @@ public final class CommsDialogUI {
         if (line2 == null) {
             line2 = "";
         }
-        // v9.1: Comfortable reading hold duration scaled by total message length (~8.5-13.5s)
-        int textChars = line1.length() + line2.length();
-        int readMs = 5600 + (textChars * 50);
-        if (holdMs < readMs) {
-            holdMs = readMs;
-        }
-        if (holdMs < 6800) {
-            holdMs = 6800;
-        } else if (holdMs > 13500) {
-            holdMs = 13500;
-        }
+        // A short call need not cover the claw for nine seconds. Full story
+        // sentences still get a little over 7 s for 75 characters. Caller
+        // timing remains a lower bound, including on the last line of a scene.
+        int readMs = 2000 + (line1.length() + line2.length()) * 73;
+        holdMs = Math.min(13500, Math.max(3900, Math.max(holdMs, readMs)));
 
-        // Deduplicate against currently displaying message
-        if (active && curLine1 != null && curLine1.equals(line1)) {
+        // A reply can repeat a question. Even the same speaker can follow the
+        // same first sentence with new instructions, so compare all fields.
+        if ((active || silenceMs < CHATTER_EXPIRY_MS) && curSpeaker == speaker
+                && line1.equals(curLine1) && line2.equals(curLine2)) {
+            if (active && priority) {
+                curPriority = true;
+                curHoldMs = Math.max(curHoldMs, holdMs);
+            }
             return;
         }
-        // Deduplicate against queued messages
         for (int i = 0; i < qCount; i++) {
             int idx = (qHead + i) % QUEUE_CAP;
-            if (qLine1[idx] != null && qLine1[idx].equals(line1)) {
+            if (qSpeaker[idx] == speaker && line1.equals(qLine1[idx]) && line2.equals(qLine2[idx])) {
+                if (priority) {
+                    qPriority[idx] = true;
+                    qHoldMs[idx] = Math.max(qHoldMs[idx], holdMs);
+                }
                 return;
             }
         }
 
         if (priority) {
-            // Fast-fade non-priority chatter if it has already been readable for >= 1.8s
+            // Finish a readable phrase before cutting to an urgent call.
             if (active && !curPriority) {
-                int targetEnd = elapsedMs + EXIT_MS;
-                int minEnd = MIN_INTERRUPT_HOLD_MS + EXIT_MS;
-                int fastHold = (targetEnd > minEnd ? targetEnd : minEnd) - EXIT_MS;
-                if (fastHold < curHoldMs) {
-                    curHoldMs = fastHold;
-                }
+                curHoldMs = Math.min(curHoldMs, Math.max(MIN_INTERRUPT_HOLD_MS, elapsedMs - ENTER_MS));
             }
             // Drop non-priority queued filler so priority beats play promptly in order
             int kept = 0;
@@ -242,11 +252,16 @@ public final class CommsDialogUI {
                         qLine2[dst] = qLine2[src];
                         qHoldMs[dst] = qHoldMs[src];
                         qPriority[dst] = true;
+                        qAgeMs[dst] = qAgeMs[src];
                     }
                     kept++;
                 }
             }
-            qCount = kept;
+            while (qCount > kept) {
+                int discarded = (qHead + --qCount) % QUEUE_CAP;
+                qLine1[discarded] = null;
+                qLine2[discarded] = null;
+            }
         }
 
         if (qCount >= QUEUE_CAP) {
@@ -261,6 +276,7 @@ public final class CommsDialogUI {
         qSpeaker[tail] = speaker;
         qLine1[tail] = line1;
         qLine2[tail] = line2;
+        qAgeMs[tail] = 0;
         qHoldMs[tail] = holdMs;
         qPriority[tail] = priority;
         qCount++;
@@ -270,11 +286,25 @@ public final class CommsDialogUI {
         }
     }
 
+    private static boolean offAir(int speaker) {
+        return speaker == SPEAKER_DALE && !RebornNpcWorld.isDaleAlive();
+    }
+
     private static void popNext() {
+        // Local chatter loses its context while a story exchange is playing.
+        while (qCount > 0 && (offAir(qSpeaker[qHead])
+                || (!qPriority[qHead] && qAgeMs[qHead] >= CHATTER_EXPIRY_MS))) {
+            qLine1[qHead] = null;
+            qLine2[qHead] = null;
+            qHead = (qHead + 1) % QUEUE_CAP;
+            qCount--;
+        }
         if (qCount <= 0) {
             active = false;
             return;
         }
+        boolean openingCall = curLine1.length() == 0 || silenceMs >= 2400;
+        silenceMs = 0;
         curSpeaker = qSpeaker[qHead];
         curLine1 = qLine1[qHead];
         curLine2 = qLine2[qHead];
@@ -286,10 +316,12 @@ public final class CommsDialogUI {
         qCount--;
         elapsedMs = 0;
         active = true;
-        // Subtle crisp radio-chirp SFX on incoming transmission (#133)
-        try {
-            SoundBank.sfxPlay(0, false, 48, 0);
-        } catch (Throwable ignore) {
+        // One quiet squelch per exchange, even when speakers alternate.
+        if (openingCall) {
+            try {
+                SoundBank.sfxPlay(0, false, 34, 0);
+            } catch (Throwable ignore) {
+            }
         }
     }
 
@@ -299,9 +331,16 @@ public final class CommsDialogUI {
         } else if (deltaMs > 100) {
             deltaMs = 100;
         }
-        pulseClockMs = (pulseClockMs + deltaMs) & 0x3FFFFFFF;
+        for (int i = 0; i < qCount; i++) {
+            qAgeMs[(qHead + i) % QUEUE_CAP] += deltaMs;
+        }
 
+        if (active && offAir(curSpeaker)) {
+            active = false;
+            gapTimerMs = BREATH_GAP_MS;
+        }
         if (!active) {
+            silenceMs = Math.min(CHATTER_EXPIRY_MS, silenceMs + deltaMs);
             if (gapTimerMs > 0) {
                 gapTimerMs -= deltaMs;
             }
@@ -321,23 +360,17 @@ public final class CommsDialogUI {
         }
     }
 
-    /**
-     * Paints the glossy beveled Character Portrait Comms Box cleanly above radarTopY.
-     * Exact zero-overlap bounds preserved for both 714x320 and 480x320.
-     */
+    // Fade in place. A vertical slide used to cross the radar and the narrow
+    // screen's module button during the first and last frames of every call.
     public static void paint(fgolGraphics g, int radarTopY) {
         if (g == null || !active || curLine1 == null) {
             return;
         }
         BitmapFont bodyFont = FrontEnd.fontSmall;
-        BitmapFont hdrFont = FrontEnd.font;
         if (bodyFont == null) {
-            bodyFont = hdrFont;
+            bodyFont = FrontEnd.font;
         }
-        if (hdrFont == null) {
-            hdrFont = bodyFont;
-        }
-        if (hdrFont == null || bodyFont == null) {
+        if (bodyFont == null) {
             return;
         }
 
@@ -357,25 +390,10 @@ public final class CommsDialogUI {
             safeL = 0;
         }
 
-        // Compute enter/exit alpha (0..255) and slide offset
-        int alpha = 255;
-        int slideY = 0;
-        if (elapsedMs < ENTER_MS) {
-            int t = (elapsedMs * 255) / ENTER_MS;
-            alpha = t;
-            int inv = 255 - t;
-            slideY = (inv * 14) / 255;
-        } else {
-            int exitStart = ENTER_MS + curHoldMs;
-            if (elapsedMs > exitStart) {
-                int rem = (exitStart + EXIT_MS) - elapsedMs;
-                if (rem <= 0) {
-                    return;
-                }
-                alpha = (rem * 255) / EXIT_MS;
-                int inv = 255 - alpha;
-                slideY = (inv * 8) / 255;
-            }
+        int alpha = Math.min(255, elapsedMs * 255 / ENTER_MS);
+        int remaining = ENTER_MS + curHoldMs - elapsedMs;
+        if (remaining < 0) {
+            alpha = Math.max(0, (EXIT_MS + remaining) * 255 / EXIT_MS);
         }
         if (alpha <= 4) {
             return;
@@ -383,161 +401,64 @@ public final class CommsDialogUI {
 
         boolean isHD = dh > 360;
         int boxH = isHD ? 68 : 48;
-        int maxW = (safeW >= 660) ? (safeW - 190) : (safeW - 20);
-        int boxW = isHD ? 560 : 420;
-        if (boxW > maxW) {
-            boxW = maxW;
-        }
-        if (boxW < 240) {
-            boxW = 240;
-        }
-
-        int boxX = safeL + ((safeW - boxW) >> 1);
-        // v9.1: On widescreen (e.g. Pixel 10 Pro 714x320), keep clear of bottom-left Module/Cap pill (<= safeL+176)
-        if (!isHD && safeW >= 600) {
-            int minLeft = safeL + 178;
-            if (boxX < minLeft) {
-                boxX = minLeft;
-                int availW = (dw - safeR - 8) - boxX;
-                if (availW >= 240 && boxW > availW) {
-                    boxW = availW;
-                }
-            }
-        }
-        int boxY = computeBoxTopY(dh, safeT, safeB, safeW, radarTopY, isHD) + slideY;
-
-        int accent = SPEAKER_ACCENTS[curSpeaker];
-        int accentRgb = accent & 0x00FFFFFF;
-        int cut = isHD ? 4 : 3;
-
-        // 1. Glossy chamfered arcade hero panel + bold left faction stripe
-        RebornUiPanel.drawArcadePanel(g, boxX, boxY, boxW, boxH, cut, accent, alpha, true);
-
-        int stripeW = isHD ? 4 : 3;
-        int stripeA = (alpha * 240) / 255;
-        g.setBlendColor(-1);
-        g.setColor((stripeA << 24) | accentRgb);
-        g.fillRect(boxX + 1, boxY + cut, stripeW, boxH - (cut * 2));
-        int sheenA = (alpha * 105) / 255;
-        g.setColor((sheenA << 24) | 0x00FFFFFF);
-        g.fillRect(boxX + 1 + stripeW, boxY + cut, 1, boxH - (cut * 2));
-
-        // 2. Recessed Portrait Socket + HD Portrait + Corner Brackets + Top Glass Glint
         int pad = isHD ? 6 : 4;
-        int portSize = boxH - (pad * 2);
-        int portX = boxX + stripeW + pad + 2;
-        int portY = boxY + pad;
-
-        int socketA = (alpha * 225) / 255;
-        int frameA = (alpha * 195) / 255;
-        g.setColor((socketA << 24) | 0x050911);
-        g.fillRect(portX - 1, portY - 1, portSize + 2, portSize + 2);
-
-        RebornGfx.drawPortrait(g, PORTRAIT_KEYS[curSpeaker], portX, portY, portSize, portSize, alpha);
-
-        // Subtle glass glint across portrait top + glowing 4-corner socket brackets
-        int glintA = (alpha * 54) / 255;
-        g.setBlendColor(-1);
-        g.setColor((glintA << 24) | 0x00FFFFFF);
-        g.fillRect(portX, portY, portSize, 1);
-
-        int bLen = isHD ? 7 : 5;
-        int px0 = portX - 1;
-        int py0 = portY - 1;
-        int px1 = portX + portSize;
-        int py1 = portY + portSize;
-        g.setColor((frameA << 24) | accentRgb);
-        g.drawLine(px0, py0 + bLen, px0, py0);
-        g.drawLine(px0, py0, px0 + bLen, py0);
-        g.drawLine(px1 - bLen, py0, px1, py0);
-        g.drawLine(px1, py0, px1, py0 + bLen);
-        g.drawLine(px0, py1 - bLen, px0, py1);
-        g.drawLine(px0, py1, px0 + bLen, py1);
-        g.drawLine(px1 - bLen, py1, px1, py1);
-        g.drawLine(px1, py1, px1, py1 - bLen);
-
-        // 3. Text region (callsign header + 3-bar live voice equalizer + divider + 2 ASCII lines)
-        int textX = portX + portSize + (isHD ? 10 : 7);
-        int textW = (boxX + boxW - pad - 8) - textX;
-        if (textW < 80) {
-            RebornGfx.resetGraphicsState(g);
+        int portSize = boxH - 2 * pad;
+        int left = safeL + (!isHD && safeW >= 600 ? 178 : 8);
+        int right = safeL + safeW - 8;
+        int bodyScale = isHD ? 57344 : 49152;
+        int lineW = Math.max(measureScaledWidth(bodyFont, curLine1, bodyScale),
+                measureScaledWidth(bodyFont, curLine2, bodyScale));
+        int textOffset = portSize + 3 * pad + 3;
+        int boxW = Math.max(isHD ? 336 : 248, lineW + textOffset + pad + 12);
+        boxW = Math.min(boxW, Math.min(isHD ? 560 : 420, right - left));
+        if (boxW < textOffset + 88) {
             return;
         }
+        int boxX = Math.max(left, safeL + ((safeW - boxW) >> 1));
+        int boxY = computeBoxTopY(dh, safeT, safeB, safeW, radarTopY, isHD);
+        int accent = SPEAKER_ACCENTS[curSpeaker];
+        int rgb = accent & 0x00FFFFFF;
+        CampaignHud.drawReceiver(g, boxX, boxY, boxW, boxH, accent, alpha);
+        RebornGfx.drawPortrait(g, PORTRAIT_KEYS[curSpeaker],
+                boxX + pad + 2, boxY + pad, portSize, portSize, alpha);
 
+        int textX = boxX + textOffset;
+        int textW = boxW - textOffset - pad - 3;
         textClip.x0 = (short) textX;
         textClip.y0 = (short) boxY;
-        textClip.w = (short) (textW + 4);
+        textClip.w = (short) textW;
         textClip.h = (short) boxH;
+        int hdrY = boxY + (isHD ? 6 : 4);
+        int headerScale = isHD ? 49152 : 42598;
+        drawFittedText(g, bodyFont, SPEAKER_CALLSIGNS[curSpeaker], textX, hdrY,
+                textW - 54, headerScale, (alpha << 24) | rgb);
 
-        int hdrScale = isHD ? 36044 : 32768;
-        int hdrY = boxY + (isHD ? 5 : 3);
-        int eqW = 12;
-        int eqH = isHD ? 11 : 8;
-        int eqX = boxX + boxW - pad - 3 - eqW;
-        int eqY = hdrY + (isHD ? 3 : 2);
-
-        drawFittedText(
-            g,
-            hdrFont,
-            SPEAKER_CALLSIGNS[curSpeaker],
-            textX,
-            hdrY,
-            textW - (isHD ? 60 : 22),
-            hdrScale,
-            (alpha << 24) | accentRgb
-        );
-
-        // Smooth sinusoidal 3-bar animated voice equalizer (replaces v2 1-bit blinking square!)
-        RebornUiPanel.drawArcadeEqualizer(g, eqX, eqY, eqH, pulseClockMs, accent, alpha);
-
-        if (isHD && textW > 180) {
-            int tagScale = 42598;
-            int tagW = measureScaledWidth(bodyFont, LABEL_COMMS_LIVE, tagScale);
-            int tagX = eqX - tagW - 6;
-            if (tagX > textX + 100) {
-                int tagA = (alpha * 170) / 255;
-                g.setBlendColor((tagA << 24) | accentRgb);
-                bodyFont.drawTextWithScale(g, LABEL_COMMS_LIVE, tagX, hdrY + 2, textClip, tagScale);
-            }
-        }
-
-        // Luminous divider hairline under callsign
-        int divY = boxY + (isHD ? 24 : 17);
-        int divA = (alpha * 85) / 255;
+        // A short tuning scale replaces the animated equalizer. Its needle
+        // travels one way over the reading interval, then rests during fade.
+        int dialX = textX + textW - 44;
+        int dialY = hdrY + (isHD ? 6 : 4);
         g.setBlendColor(-1);
-        g.setColor((divA << 24) | accentRgb);
-        g.fillRect(textX, divY, textW, 1);
-
-        // Dialogue Line 1 & Line 2
-        int bodyScale = isHD ? 55705 : 49152;
-        int bodyColor = (alpha << 24) | 0x00F2F6FA;
-        int line1Y = divY + (isHD ? 5 : 3);
-        int lineStep = isHD ? 17 : 12;
-
-        drawFittedText(g, bodyFont, curLine1, textX, line1Y, textW, bodyScale, bodyColor);
-        if (curLine2 != null && curLine2.length() > 0) {
-            drawFittedText(g, bodyFont, curLine2, textX, line1Y + lineStep, textW, bodyScale, bodyColor);
+        g.setColor(((alpha / 3) << 24) | 0x00EBE6D8);
+        g.fillRect(dialX, dialY, 41, 1);
+        for (int tick = 0; tick <= 40; tick += 10) {
+            g.fillRect(dialX + tick, dialY - 2, 1, 2);
         }
+        int needle = 40 - 40 * Math.max(0, Math.min(remaining, curHoldMs)) / curHoldMs;
+        g.setColor((alpha << 24) | rgb);
+        g.fillRect(dialX + needle, dialY - 3, 2, 7);
 
-        // v9.1: Subtle 1px remaining-time bar along bottom edge so player sees comms hold pacing
-        if (curHoldMs > 0) {
-            int holdElapsed = elapsedMs - ENTER_MS;
-            if (holdElapsed < 0) {
-                holdElapsed = 0;
-            }
-            int remMs = curHoldMs - holdElapsed;
-            if (remMs > 0) {
-                int barMaxW = boxW - (cut * 2) - 4;
-                int barW = (int) ((((long) barMaxW) * ((long) remMs)) / (long) curHoldMs);
-                if (barW > 0) {
-                    int barA = (alpha * 140) / 255;
-                    g.setBlendColor(-1);
-                    g.setColor((barA << 24) | accentRgb);
-                    g.fillRect(boxX + cut + 2, boxY + boxH - 2, barW, 1);
-                }
-            }
+        // Fit both lines together to avoid a sudden change in type size.
+        if (lineW > textW - 5) {
+            bodyScale = Math.max(19660, (bodyScale * (textW - 5)) / lineW);
         }
-
+        int bodyColor = (alpha << 24) | 0x00FFF8E9;
+        int lineStep = isHD ? 18 : 13;
+        int firstY = boxY + (isHD ? 25 : 19);
+        if (curLine2.length() == 0) {
+            firstY += lineStep / 2;
+        }
+        drawFittedText(g, bodyFont, curLine1, textX, firstY, textW, bodyScale, bodyColor);
+        drawFittedText(g, bodyFont, curLine2, textX, firstY + lineStep, textW, bodyScale, bodyColor);
         RebornGfx.resetGraphicsState(g);
     }
 
@@ -547,9 +468,11 @@ public final class CommsDialogUI {
         }
         int saved = font.fpScale;
         font.fpScale = fpScale;
-        int w = font.getTextWidth(text);
-        font.fpScale = saved;
-        return w;
+        try {
+            return font.getTextWidth(text);
+        } finally {
+            font.fpScale = saved;
+        }
     }
 
     static void drawFittedText(

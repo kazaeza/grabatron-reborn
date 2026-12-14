@@ -436,6 +436,18 @@ public final class ShipBridge {
         return AMMO_PER_PACK_BY_SHIP[clampShipIdx(shipIdx)];
     }
 
+    /** Hangar sells only the rounds that fit. Round up so a full pack is never undercut. */
+    public static int getAmmoRefillCost(int shipIdx, int currentAmmo) {
+        int pack = getAmmoPackSizeForShip(shipIdx);
+        int count = getAmmoRefillCount(shipIdx, currentAmmo);
+        return (getAmmoCostForShip(shipIdx) * count + pack - 1) / pack;
+    }
+
+    public static int getAmmoRefillCount(int shipIdx, int currentAmmo) {
+        return Math.min(getAmmoPackSizeForShip(shipIdx),
+            Math.max(0, getMaxAmmoForShip(shipIdx) - Math.max(0, currentAmmo)));
+    }
+
     public static int getStarterAmmoForShip(int shipIdx) {
         return STARTER_AMMO_ON_UNLOCK_BY_SHIP[clampShipIdx(shipIdx)];
     }
@@ -644,11 +656,12 @@ public final class ShipBridge {
 
             su.ctrlUpgrade[sectionIdx][itemIdx].greyed = !shipOwned;
         } else {
-            int pack = getAmmoPackSizeForShip(curShip);
-            int ammoCost = getAmmoCostForShip(curShip);
+            int pack = getAmmoRefillCount(curShip, curAmmo);
+            int ammoCost = getAmmoRefillCost(curShip, curAmmo);
             su.textItemDesc[sectionIdx][itemIdx].formatText(FrontEnd.font, "" + curAmmo + " / " + maxAmmo + " RDS", 57344);
             su.textItemDesc[sectionIdx][itemIdx].formatText(FrontEnd.fontSmall,
-                "\n+" + pack + " PACK " + ammoCost + " CR - FREE START CHARGE", 65536);
+                pack > 0 ? "\n+" + pack + " RDS - CLAW RECHARGES FREE"
+                         : "\nFULL - CLAW RECHARGES FREE", 65536);
             su.textItemDesc[sectionIdx][itemIdx].layout();
 
             if (curAmmo >= maxAmmo) {
@@ -768,7 +781,7 @@ public final class ShipBridge {
                     su.textNumCrystals[0][1].formatText(FrontEnd.fontSmall, "-" + combDisc + "% BP+TRADE", 57344, 0xFFFFD25A);
                 } else if (bpPct > 0) {
                     su.textNumCrystals[0][1].formatText(FrontEnd.font, "COST:\n" + effCost + "\n", 57344, col);
-                    su.textNumCrystals[0][1].formatText(FrontEnd.fontSmall, "BP -25% READY", 57344, 0xFFFFD25A);
+                    su.textNumCrystals[0][1].formatText(FrontEnd.fontSmall, "BP " + bpFrags + "/3 -" + bpPct + "%", 57344, 0xFFFFD25A);
                 } else if (tiPct > 0) {
                     su.textNumCrystals[0][1].formatText(FrontEnd.font, "COST:\n" + effCost + "\n", 57344, col);
                     String tag = "-" + tiPct + "% TRADE-IN";
@@ -1065,10 +1078,10 @@ public final class ShipBridge {
         } else {
             int maxAmmo = getMaxAmmoForShip(curShip);
             if (getAmmoCount() < maxAmmo) {
-                int ammoCost = getAmmoCostForShip(curShip);
+                int ammoCost = getAmmoRefillCost(curShip, getAmmoCount());
                 if (FrontEnd.totalCrystals >= ammoCost) {
                     FrontEnd.totalCrystals -= ammoCost;
-                    int packSize = getAmmoPackSizeForShip(curShip);
+                    int packSize = getAmmoRefillCount(curShip, getAmmoCount());
                     for (int i = 0; i < packSize; i++) {
                         if (!incAmmo()) {
                             break;
@@ -1079,7 +1092,7 @@ public final class ShipBridge {
                 } else {
                     FrontEnd.instance.pushDialog(su.dialogNotEnoughCrystals);
                 }
-            } else if (curShip < SHIP_SOLARIS) {
+            } else {
                 FrontEnd.instance.pushDialog(su.dialogMaxedOut);
             }
         }
@@ -2546,7 +2559,7 @@ public final class ShipBridge {
         }
     }
 
-    /** Zero-alloc safe wrapper for RebornOps.getBlueprintDiscountPct(shipIdx) (0 or 25). */
+    /** Zero-alloc safe wrapper for RebornOps.getBlueprintDiscountPct(shipIdx) (0, 6, 14 or 25). */
     public static int getBlueprintDiscountPctSafe(int shipIdx) {
         int s = clampShipIdx(shipIdx);
         if (s <= 0) {
@@ -2868,7 +2881,7 @@ public final class ShipBridge {
                     if (frags >= 3) {
                         bpSuffix = " BP -25% READY.";
                     } else if (frags > 0) {
-                        bpSuffix = " BP " + frags + "/3 (-25% AT 3).";
+                        bpSuffix = " BP " + frags + "/3 (-" + getBlueprintDiscountPctSafe(s) + "%).";
                     }
                 }
                 ScreenUpgrades.strShipDescritions[s] = base + " PWR " + getShipPowerRating(s) + "." + bpSuffix;

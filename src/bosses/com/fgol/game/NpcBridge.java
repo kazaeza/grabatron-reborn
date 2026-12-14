@@ -5,6 +5,7 @@ import com.fgol.lib.sys.FixedPoint;
 import com.fgol.lib.sys.VecMath;
 import com.fgol.platform.system.SoundBank;
 import com.fgol.reborn.CampaignManager;
+import com.fgol.reborn.RadioRelay;
 import com.fgol.reborn.RebornShipSystems;
 import java.util.Vector;
 
@@ -39,11 +40,6 @@ public final class NpcBridge {
     private static final int[] shackHitTimers = new int[MAX_SHACK_HIT_TRACK];
     private static int shackHitCursor = 0;
 
-    // 16-slot ring buffer ensuring permanent PIRATE JAMMER (-18% tracking) applies ONCE per rocket
-    private static final int MAX_JAMMED_ROCKETS = 16;
-    private static final int[] jammedRocketUids = new int[MAX_JAMMED_ROCKETS];
-    private static int jammedRocketCursor = 0;
-
     // Scratch buffers (ZERO per-frame heap allocations!)
     private static final int[] tempSpawnPos = new int[2];
     private static final int[] tempDelta = new int[2];
@@ -60,10 +56,6 @@ public final class NpcBridge {
             shackHitTimers[i] = 0;
         }
         shackHitCursor = 0;
-        for (int i = 0; i < MAX_JAMMED_ROCKETS; i++) {
-            jammedRocketUids[i] = -1;
-        }
-        jammedRocketCursor = 0;
     }
 
     /**
@@ -216,7 +208,7 @@ public final class NpcBridge {
     }
 
     /**
-     * Releases all active NPC shadow proxies safely (called from BossBridge.clearAllSatelliteProxies too).
+     * Releases both NPC proxies on world reset and Continue. Boss phases keep their own pool.
      */
     public static void clearAllNpcProxies() {
         for (int i = 0; i < MAX_NPC_PROXIES; i++) {
@@ -227,8 +219,8 @@ public final class NpcBridge {
 
     /**
      * Advances shack hit-dedup timers and scans for EVERY Grabatron impact on PARANOIA RADIO SHACK:
-     *   - Player saucer body-slam / landing stomp (40 HP, 0.55s cd -> 2 stomps smash 80 HP Shack!)
-     *   - Swinging a HELD vehicle/crate/prop/animal/human into Shack (obj.grabbed == true -> 45 HP!)
+     *   - Player hull impact (40 HP, 0.55s cooldown); hovering over the socket is safe.
+     *   - Swinging a HELD vehicle/crate/prop/animal/human into Shack (>= 5 m/s -> 45 HP!)
      *   - Throwing ANY vehicle/crate/cow/sheep/pig/goat/human/tank/boulder/rubble/rocket (>= 5 m/s -> 50 HP!)
      *   - Explosions (eObjBlastRadius -> 55 HP!)
      * Returns damage HP [0..55] and writes impact coordinates to outHitPos[0..1].
@@ -257,8 +249,8 @@ public final class NpcBridge {
             }
             if (pdx <= halfW + 180224 && pdy <= halfH + 163840 && !wasRecentlyShackHit(player)) {
                 int pSpd = (player.fpVel != null) ? VecMath.len2d(player.fpVel) : 0;
-                boolean roofStomp = (player.fpPos[1] >= shackCenterY - halfH - 98304);
-                if (pSpd >= 163840 || roofStomp) {
+                // Approaching the roof to place the dish must not count as repeated stomps.
+                if (pSpd >= 524288) {
                     recordShackHit(player, 36045); // 0.55s stomp/slam cooldown
                     if (outHitPos != null) {
                         outHitPos[0] = player.fpPos[0];
@@ -316,6 +308,7 @@ public final class NpcBridge {
             }
             // 2. Swinging ANY HELD vehicle/crate/prop/animal/human directly into the Shack!
             if (obj.grabbed) {
+                if (obj.fpVel == null || VecMath.len2d(obj.fpVel) < 327680) continue;
                 recordShackHit(obj, 36045); // 0.55s swing cooldown
                 if (outHitPos != null) {
                     outHitPos[0] = obj.fpPos[0];
@@ -546,7 +539,7 @@ public final class NpcBridge {
                 continue;
             }
             ObjRocket r = (ObjRocket) obj;
-            if (r.subType == ObjRocket.eTypeMissilePlayer) {
+            if (r.grabbed || r.subType == ObjRocket.eTypeMissilePlayer) {
                 continue;
             }
             if (!GameObj.isPointInsideRangeOfPoint(playerPos, r.fpPos, radiusFp)) {
@@ -611,21 +604,31 @@ public final class NpcBridge {
         // Continuous -18% scaling handled in ObjRocket.updateHeatSeeking() -> scaleRocketTurnStepForJammer().
     }
 
-    private static boolean wasRocketJammed(int uid) {
-        if (uid < 0) {
-            return false;
-        }
-        for (int i = 0; i < MAX_JAMMED_ROCKETS; i++) {
-            if (jammedRocketUids[i] == uid) {
-                return true;
-            }
-        }
-        return false;
+    /** Regular cargo and rescue targets count. Invisible encounter proxies do not. */
+    public static boolean carriesRadioCargo(ObjPlayer player) {
+        GameObj cargo = player.grabbedObj;
+        return player.crashState == 0 && !player.deleted && cargo != null && !cargo.deleted
+                && cargo.grabbed && !BossBridge.isBossProxyObj(cargo);
     }
 
-    private static void recordRocketJammed(int uid) {
-        jammedRocketUids[jammedRocketCursor] = uid;
-        jammedRocketCursor = (jammedRocketCursor + 1) % MAX_JAMMED_ROCKETS;
+    /** Read only. Overdrive will actually scramble the missile on this simulation tick. */
+    public static boolean hasIncomingLock(ObjPlayer player) {
+        World world = GameLogic.world;
+        if (world == null || world.vecObjectList == null || player.fpPos == null) return false;
+        Vector<?> list = world.vecObjectList;
+        for (int i = 0, n = list.size(); i < n; i++) {
+            Object item = list.elementAt(i);
+            if (!(item instanceof ObjRocket)) continue;
+            ObjRocket rocket = (ObjRocket) item;
+            if (rocket.deleted || !rocket.isHeatSeeking || rocket.grabbed
+                    || rocket.subType == ObjRocket.eTypeMissilePlayer
+                    || rocket.fpPos == null || rocket.fpVel == null) continue;
+            int vx = rocket.fpVel[0] - (player.fpVel == null ? 0 : player.fpVel[0]);
+            int vy = rocket.fpVel[1] - (player.fpVel == null ? 0 : player.fpVel[1]);
+            if (RadioRelay.closing(rocket.fpPos[0] - player.fpPos[0],
+                    rocket.fpPos[1] - player.fpPos[1], vx, vy)) return true;
+        }
+        return false;
     }
 
     /**

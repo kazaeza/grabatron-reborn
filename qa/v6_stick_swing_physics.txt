@@ -1,0 +1,16 @@
+﻿======================================================================================================
+GRABATRON: REBORN v6 - CONTINUOUS-SWING & 0ms SPRING-PROOF RIGHT-STICK PHYSICS SUITE
+======================================================================================================
+[PASS] T01  | Rim-hold UP-RIGHT sustains >60 m/s (no decay!) + 0ms launch  | 60Hz(hold=74.6/74.6/74.6 ch=153 drop@608ms v=(39.8,-45.3)) 120Hz(hold=74.6/74.6/74.6 ch=153 drop@633ms v=(41.5,-43.9))
+[PASS] T02  | 360-deg 8-direction flicks -> 0ms launch >=55 m/s (60/120Hz) | 16/16 dirs PASS | minSpd=65.4 m/s | maxReleaseDelay=0ms | align>=0.80
+[PASS] T03  | Circular wrecking-ball whip (wobbly rim orbit) -> >=60 m/s   | 60Hz(drop@640ms ch=119 v=(18.9,-93.1) spd=95.0) 120Hz(drop@667ms ch=153 v=(6.5,-88.5) spd=88.8)
+[PASS] T04  | Spring snapback, gentle relax & double-ring NEVER backfire   | 2fSnap=57.9 relaxVx=63.3 dblRing(vx=98.8,dep=0) heavy120(vy=-65.7,dep=0) bt0Pass(v=(24.6,-84.1),dep=0)
+[PASS] T05  | Empty 10..24 m/s guidance, retract, firstRelease & rapid flick | empDep=true guideMax=21.2 retr=true kept=true rapidVy=-74.8
+[PASS] T06  | R2/A calm 0 m/s drop vs aimed throw + overshoot & deploy     | calm=0.0 aim=(82.8,-34.8,dep=0) r2BounceDep=true
+[PASS] T07  | 30Hz-BT 1-pkt flick + flying w/ 120Hz LS MotionEvents        | 1pktVy=-60.0(dep=0) | withLS=(66.0,-55.9 spd=86.5)
+[PASS] T08  | Touch-only hybrid while gamepad connected -> 0 interference  | Pure(60.0,-51.2) vs Hybrid(60.0,-51.2) delta=0.0000
+[PASS] T09  | ExtraLife SAVE ME! revive (LIVE-BUG-1) & Pause->Flight guard | deathCur=true revFlt=true curOff=true claw=true pauseSafe=true
+[PASS] T10  | Drift, L3+R3 cal, abductee, DualSense, anti-mouse & 3-Slots  | drift=true abd=true cal=true mouse=true unip=true slots=true
+======================================================================================================
+V6 STICK PHYSICS SUMMARY: 10/10 PASSED
+======================================================================================================

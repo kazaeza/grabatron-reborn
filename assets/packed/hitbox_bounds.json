@@ -1,0 +1,840 @@
+{
+  "version": "reborn_v8_ship6_3d",
+  "asset_count": 41,
+  "claw_socket_target_px": [
+    128,
+    34
+  ],
+  "assets": {
+    "ship6_hull": {
+      "key": "ship6_hull",
+      "category": "ship6",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        27,
+        27,
+        26,
+        35
+      ],
+      "alpha128_bbox": [
+        27,
+        27,
+        485,
+        219
+      ],
+      "w_frac": 0.8965,
+      "h_frac": 0.7539,
+      "centroid_offset_norm": [
+        -0.0012,
+        -0.0183
+      ],
+      "world_w_fp": 589824,
+      "world_h_fp": 294912,
+      "hit_half_w_fp": 251182,
+      "hit_half_h_fp": 120822,
+      "hit_half_w_m": 3.83,
+      "hit_half_h_m": 1.84
+    },
+    "ship6_hangar_icon": {
+      "key": "ship6_hangar_icon",
+      "category": "ship6",
+      "tex_w": 512,
+      "tex_h": 512,
+      "transparent_margins_ltrb": [
+        24,
+        144,
+        24,
+        144
+      ],
+      "alpha128_bbox": [
+        25,
+        144,
+        486,
+        366
+      ],
+      "w_frac": 0.9023,
+      "h_frac": 0.4355,
+      "centroid_offset_norm": [
+        0.0036,
+        -0.0025
+      ]
+    },
+    "ship6_claw_open": {
+      "key": "ship6_claw_open",
+      "category": "ship6",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        29,
+        11,
+        27,
+        10
+      ],
+      "alpha128_bbox": [
+        29,
+        11,
+        228,
+        245
+      ],
+      "w_frac": 0.7812,
+      "h_frac": 0.918,
+      "centroid_offset_norm": [
+        -0.0013,
+        -0.0183
+      ],
+      "claw_socket_px": [
+        127.89,
+        33.2
+      ]
+    },
+    "ship6_claw_closed": {
+      "key": "ship6_claw_closed",
+      "category": "ship6",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        44,
+        11,
+        45,
+        13
+      ],
+      "alpha128_bbox": [
+        44,
+        11,
+        210,
+        242
+      ],
+      "w_frac": 0.6523,
+      "h_frac": 0.9062,
+      "centroid_offset_norm": [
+        -0.0006,
+        0.0005
+      ],
+      "claw_socket_px": [
+        127.89,
+        33.2
+      ]
+    },
+    "boss_valkyrie": {
+      "key": "boss_valkyrie",
+      "category": "boss",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        15,
+        52,
+        16,
+        52
+      ],
+      "alpha128_bbox": [
+        16,
+        52,
+        494,
+        203
+      ],
+      "w_frac": 0.9355,
+      "h_frac": 0.5938,
+      "centroid_offset_norm": [
+        -0.0156,
+        0.0495
+      ],
+      "world_w_fp": 950272,
+      "world_h_fp": 475136,
+      "hit_half_w_fp": 405536,
+      "hit_half_h_fp": 142578,
+      "hit_half_w_m": 6.19,
+      "hit_half_h_m": 2.18,
+      "articulated_pivots": {
+        "nacelle_pivot_px": [
+          93.34,
+          160.18
+        ],
+        "nacelle_pivot_pct": [
+          0.1823,
+          0.6257
+        ],
+        "turret_pivot_px": [
+          431.33,
+          182.01
+        ],
+        "turret_pivot_pct": [
+          0.8424,
+          0.711
+        ],
+        "nacelle_nozzle_tip_norm": [
+          -0.3125,
+          0.0
+        ],
+        "turret_muzzle_tip_norm": [
+          0.424,
+          -0.005
+        ],
+        "recommended_nacelle_scale_of_hull_w": 0.42,
+        "recommended_turret_scale_of_hull_w": 0.22
+      }
+    },
+    "boss_drone_valkyrie": {
+      "key": "boss_drone_valkyrie",
+      "category": "satellite",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        20,
+        32,
+        20,
+        33
+      ],
+      "alpha128_bbox": [
+        20,
+        32,
+        235,
+        222
+      ],
+      "w_frac": 0.8438,
+      "h_frac": 0.7461,
+      "centroid_offset_norm": [
+        -0.002,
+        -0.0087
+      ],
+      "world_w_fp": 222822,
+      "world_h_fp": 222822,
+      "hit_half_w_fp": 88084,
+      "hit_half_h_fp": 77674,
+      "hit_half_w_m": 1.34,
+      "hit_half_h_m": 1.19
+    },
+    "boss_icarus": {
+      "key": "boss_icarus",
+      "category": "boss",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        19,
+        28,
+        20,
+        29
+      ],
+      "alpha128_bbox": [
+        20,
+        32,
+        490,
+        225
+      ],
+      "w_frac": 0.9199,
+      "h_frac": 0.7578,
+      "centroid_offset_norm": [
+        -0.0005,
+        0.0366
+      ],
+      "world_w_fp": 865075,
+      "world_h_fp": 432538,
+      "hit_half_w_fp": 369955,
+      "hit_half_h_fp": 175651,
+      "hit_half_w_m": 5.65,
+      "hit_half_h_m": 2.68
+    },
+    "boss_relay_pod": {
+      "key": "boss_relay_pod",
+      "category": "satellite",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        20,
+        19,
+        21,
+        19
+      ],
+      "alpha128_bbox": [
+        20,
+        19,
+        234,
+        236
+      ],
+      "w_frac": 0.8398,
+      "h_frac": 0.8516,
+      "centroid_offset_norm": [
+        -0.002,
+        -0.002
+      ],
+      "world_w_fp": 209715,
+      "world_h_fp": 209715,
+      "hit_half_w_fp": 81396,
+      "hit_half_h_fp": 82903,
+      "hit_half_w_m": 1.24,
+      "hit_half_h_m": 1.26
+    },
+    "boss_nightshade": {
+      "key": "boss_nightshade",
+      "category": "boss",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        32,
+        55,
+        32,
+        55
+      ],
+      "alpha128_bbox": [
+        35,
+        56,
+        477,
+        199
+      ],
+      "w_frac": 0.8652,
+      "h_frac": 0.5625,
+      "centroid_offset_norm": [
+        -0.0531,
+        -0.0133
+      ],
+      "world_w_fp": 930611,
+      "world_h_fp": 465306,
+      "hit_half_w_fp": 393801,
+      "hit_half_h_fp": 130431,
+      "hit_half_w_m": 6.01,
+      "hit_half_h_m": 1.99
+    },
+    "boss_archon": {
+      "key": "boss_archon",
+      "category": "boss",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        15,
+        25,
+        15,
+        26
+      ],
+      "alpha128_bbox": [
+        16,
+        26,
+        495,
+        228
+      ],
+      "w_frac": 0.9375,
+      "h_frac": 0.793,
+      "centroid_offset_norm": [
+        -0.0008,
+        0.0065
+      ],
+      "world_w_fp": 1153434,
+      "world_h_fp": 576717,
+      "hit_half_w_fp": 493273,
+      "hit_half_h_fp": 210367,
+      "hit_half_w_m": 7.53,
+      "hit_half_h_m": 3.21
+    },
+    "boss_archon_shard": {
+      "key": "boss_archon_shard",
+      "category": "satellite",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        80,
+        14,
+        81,
+        15
+      ],
+      "alpha128_bbox": [
+        80,
+        14,
+        174,
+        240
+      ],
+      "w_frac": 0.3711,
+      "h_frac": 0.8867,
+      "centroid_offset_norm": [
+        -0.0039,
+        0.0014
+      ],
+      "world_w_fp": 249037,
+      "world_h_fp": 249037,
+      "hit_half_w_fp": 40721,
+      "hit_half_h_fp": 98447,
+      "hit_half_w_m": 0.62,
+      "hit_half_h_m": 1.5
+    },
+    "ship6_halo_ring": {
+      "key": "ship6_halo_ring",
+      "category": "ring_overlay",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        20,
+        20,
+        20,
+        20
+      ],
+      "alpha128_bbox": [
+        21,
+        21,
+        234,
+        234
+      ],
+      "w_frac": 0.8359,
+      "h_frac": 0.8359,
+      "centroid_offset_norm": [
+        -0.0015,
+        -0.0023
+      ]
+    },
+    "ship6_thruster_flare": {
+      "key": "ship6_thruster_flare",
+      "category": "fx_overlay",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        62,
+        14,
+        63,
+        14
+      ],
+      "alpha128_bbox": [
+        74,
+        23,
+        180,
+        212
+      ],
+      "w_frac": 0.418,
+      "h_frac": 0.7422,
+      "centroid_offset_norm": [
+        -0.004,
+        -0.103
+      ]
+    },
+    "boss_valkyrie_bay_open": {
+      "key": "boss_valkyrie_bay_open",
+      "category": "boss_anim",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        16,
+        36,
+        17,
+        35
+      ],
+      "alpha128_bbox": [
+        17,
+        37,
+        493,
+        219
+      ],
+      "w_frac": 0.9316,
+      "h_frac": 0.7148,
+      "centroid_offset_norm": [
+        -0.0154,
+        0.0688
+      ]
+    },
+    "boss_icarus_pulse": {
+      "key": "boss_icarus_pulse",
+      "category": "boss_anim",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        14,
+        28,
+        14,
+        29
+      ],
+      "alpha128_bbox": [
+        15,
+        32,
+        496,
+        225
+      ],
+      "w_frac": 0.9414,
+      "h_frac": 0.7578,
+      "centroid_offset_norm": [
+        -0.0009,
+        0.0353
+      ]
+    },
+    "boss_nightshade_burn": {
+      "key": "boss_nightshade_burn",
+      "category": "boss_anim",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        17,
+        12,
+        17,
+        12
+      ],
+      "alpha128_bbox": [
+        18,
+        13,
+        492,
+        242
+      ],
+      "w_frac": 0.9277,
+      "h_frac": 0.8984,
+      "centroid_offset_norm": [
+        -0.0544,
+        -0.016
+      ]
+    },
+    "boss_archon_ring": {
+      "key": "boss_archon_ring",
+      "category": "ring_overlay",
+      "tex_w": 512,
+      "tex_h": 512,
+      "transparent_margins_ltrb": [
+        33,
+        33,
+        33,
+        33
+      ],
+      "alpha128_bbox": [
+        34,
+        34,
+        477,
+        477
+      ],
+      "w_frac": 0.8672,
+      "h_frac": 0.8672,
+      "centroid_offset_norm": [
+        -0.001,
+        -0.001
+      ]
+    },
+    "npc_dale_walk1": {
+      "key": "npc_dale_walk1",
+      "category": "npc",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        46,
+        25,
+        47,
+        14
+      ],
+      "alpha128_bbox": [
+        47,
+        26,
+        208,
+        241
+      ],
+      "w_frac": 0.6328,
+      "h_frac": 0.8438,
+      "centroid_offset_norm": [
+        0.0034,
+        0.0802
+      ],
+      "world_w_fp": 262144,
+      "world_h_fp": 262144,
+      "hit_half_w_fp": 65004,
+      "hit_half_h_fp": 95150,
+      "hit_half_w_m": 0.99,
+      "hit_half_h_m": 1.45
+    },
+    "npc_dale_walk2": {
+      "key": "npc_dale_walk2",
+      "category": "npc",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        39,
+        41,
+        40,
+        14
+      ],
+      "alpha128_bbox": [
+        39,
+        43,
+        215,
+        241
+      ],
+      "w_frac": 0.6914,
+      "h_frac": 0.7773,
+      "centroid_offset_norm": [
+        0.0074,
+        0.0432
+      ],
+      "world_w_fp": 262144,
+      "world_h_fp": 262144,
+      "hit_half_w_fp": 65946,
+      "hit_half_h_fp": 95150,
+      "hit_half_w_m": 1.01,
+      "hit_half_h_m": 1.45
+    },
+    "npc_dale_flail": {
+      "key": "npc_dale_flail",
+      "category": "npc",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        28,
+        23,
+        28,
+        23
+      ],
+      "alpha128_bbox": [
+        29,
+        23,
+        226,
+        232
+      ],
+      "w_frac": 0.7734,
+      "h_frac": 0.8203,
+      "centroid_offset_norm": [
+        0.0087,
+        -0.009
+      ],
+      "world_w_fp": 262144,
+      "world_h_fp": 262144,
+      "hit_half_w_fp": 78193,
+      "hit_half_h_fp": 87613,
+      "hit_half_w_m": 1.19,
+      "hit_half_h_m": 1.34
+    },
+    "bldg_radio_shack": {
+      "key": "bldg_radio_shack",
+      "category": "building",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        12,
+        70,
+        12,
+        8
+      ],
+      "alpha128_bbox": [
+        12,
+        70,
+        499,
+        247
+      ],
+      "w_frac": 0.9531,
+      "h_frac": 0.6953,
+      "centroid_offset_norm": [
+        -0.002,
+        0.1511
+      ],
+      "world_w_fp": 1179648,
+      "world_h_fp": 589824,
+      "hit_half_w_fp": 454671,
+      "hit_half_h_fp": 200310,
+      "hit_half_w_m": 6.94,
+      "hit_half_h_m": 3.06
+    },
+    "bldg_radio_shack_ruin": {
+      "key": "bldg_radio_shack_ruin",
+      "category": "building",
+      "tex_w": 512,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        12,
+        32,
+        12,
+        8
+      ],
+      "alpha128_bbox": [
+        12,
+        32,
+        499,
+        247
+      ],
+      "w_frac": 0.9531,
+      "h_frac": 0.8438,
+      "centroid_offset_norm": [
+        -0.007,
+        0.2309
+      ],
+      "world_w_fp": 1179648,
+      "world_h_fp": 589824,
+      "hit_half_w_fp": 454671,
+      "hit_half_h_fp": 160036,
+      "hit_half_w_m": 6.94,
+      "hit_half_h_m": 2.44
+    },
+    "bldg_radio_dish": {
+      "key": "bldg_radio_dish",
+      "category": "building_prop",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        51,
+        30,
+        57,
+        16
+      ],
+      "alpha128_bbox": [
+        51,
+        30,
+        198,
+        239
+      ],
+      "w_frac": 0.5781,
+      "h_frac": 0.8203,
+      "centroid_offset_norm": [
+        -0.0063,
+        0.0029
+      ],
+      "world_w_fp": 340787,
+      "world_h_fp": 340787,
+      "hit_half_w_fp": 80218,
+      "hit_half_h_fp": 70420,
+      "hit_half_w_m": 1.22,
+      "hit_half_h_m": 1.07
+    },
+    "boss_valkyrie_nacelle": {
+      "key": "boss_valkyrie_nacelle",
+      "category": "boss_part",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        37,
+        91,
+        46,
+        91
+      ],
+      "alpha128_bbox": [
+        39,
+        92,
+        208,
+        163
+      ],
+      "w_frac": 0.6641,
+      "h_frac": 0.2812,
+      "centroid_offset_norm": [
+        -0.0091,
+        -0.0019
+      ]
+    },
+    "boss_valkyrie_turret": {
+      "key": "boss_valkyrie_turret",
+      "category": "boss_part",
+      "tex_w": 256,
+      "tex_h": 256,
+      "transparent_margins_ltrb": [
+        78,
+        95,
+        19,
+        96
+      ],
+      "alpha128_bbox": [
+        79,
+        96,
+        236,
+        158
+      ],
+      "w_frac": 0.6172,
+      "h_frac": 0.2461,
+      "centroid_offset_norm": [
+        0.0611,
+        -0.0044
+      ]
+    },
+    "boss_valkyrie_sheet": {
+      "key": "boss_valkyrie_sheet",
+      "category": "boss_sheet",
+      "tex_w": 1024,
+      "tex_h": 1024,
+      "cols": 2,
+      "rows": 4,
+      "cell_w": 512,
+      "cell_h": 256,
+      "size_kb": 141.62
+    },
+    "boss_icarus_sheet": {
+      "key": "boss_icarus_sheet",
+      "category": "boss_sheet",
+      "tex_w": 1024,
+      "tex_h": 1024,
+      "cols": 2,
+      "rows": 4,
+      "cell_w": 512,
+      "cell_h": 256,
+      "size_kb": 214.07
+    },
+    "boss_nightshade_sheet": {
+      "key": "boss_nightshade_sheet",
+      "category": "boss_sheet",
+      "tex_w": 1024,
+      "tex_h": 1024,
+      "cols": 2,
+      "rows": 4,
+      "cell_w": 512,
+      "cell_h": 256,
+      "size_kb": 116.68
+    },
+    "boss_archon_sheet": {
+      "key": "boss_archon_sheet",
+      "category": "boss_sheet",
+      "tex_w": 1024,
+      "tex_h": 1024,
+      "cols": 2,
+      "rows": 4,
+      "cell_w": 512,
+      "cell_h": 256,
+      "size_kb": 266.93
+    },
+    "ship6_solaris_sheet": {
+      "key": "ship6_solaris_sheet",
+      "category": "ship_sheet",
+      "tex_w": 1024,
+      "tex_h": 1024,
+      "cols": 2,
+      "rows": 4,
+      "cell_w": 512,
+      "cell_h": 256,
+      "size_kb": 184.61
+    },
+    "boss_drone_valkyrie_sheet": {
+      "key": "boss_drone_valkyrie_sheet",
+      "category": "sat_sheet",
+      "tex_w": 512,
+      "tex_h": 512,
+      "cols": 2,
+      "rows": 2,
+      "cell_w": 256,
+      "cell_h": 256,
+      "size_kb": 48.48
+    },
+    "boss_relay_pod_sheet": {
+      "key": "boss_relay_pod_sheet",
+      "category": "sat_sheet",
+      "tex_w": 512,
+      "tex_h": 512,
+      "cols": 2,
+      "rows": 2,
+      "cell_w": 256,
+      "cell_h": 256,
+      "size_kb": 43.37
+    },
+    "boss_archon_shard_sheet": {
+      "key": "boss_archon_shard_sheet",
+      "category": "sat_sheet",
+      "tex_w": 512,
+      "tex_h": 512,
+      "cols": 2,
+      "rows": 2,
+      "cell_w": 256,
+      "cell_h": 256,
+      "size_kb": 31.47
+    },
+    "npc_dale_sheet": {
+      "key": "npc_dale_sheet",
+      "category": "npc_sheet",
+      "tex_w": 1024,
+      "tex_h": 512,
+      "cols": 4,
+      "rows": 2,
+      "cell_w": 256,
+      "cell_h": 256,
+      "size_kb": 94.29
+    },
+    "bldg_radio_dish_sheet": {
+      "key": "bldg_radio_dish_sheet",
+      "category": "prop_sheet",
+      "tex_w": 512,
+      "tex_h": 512,
+      "cols": 2,
+      "rows": 2,
+      "cell_w": 256,
+      "cell_h": 256,
+      "size_kb": 45.54
+    }
+  }
+}

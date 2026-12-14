@@ -1,0 +1,41 @@
+# Compiled artifacts & builds
+*.apk
+*.aab
+*.dex
+*.class
+build/
+dist/
+out/
+reborn_classes/
+reborn_dex/
+reborn_smali_tmp/
+
+# Decompiled / vanilla proprietary assets
+apktool_out*/
+verify_*_jadx/
+jadx_out/
+orig_raw/
+hd_in/
+hd_out/
+grabatron_classpath.jar
+apktool.jar
+
+# Signing keystores & local secrets
+*.jks
+*.keystore
+.env
+*.pem
+
+# User saves & local device dumps
+*.bin
+*.bak
+*.dat
+*.tar
+adb_live_qa/
+
+# Python / OS / IDE noise
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+Thumbs.db
